@@ -1,4 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
+import * as Haptics from "expo-haptics";
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import {
@@ -12,6 +13,7 @@ import {
   Text,
   View,
 } from "react-native";
+import { useAuth } from "../context/AuthContext";
 import {
   fetchMealsFromApi,
   simulateAsyncOperation,
@@ -19,7 +21,6 @@ import {
 } from "../services/mealService";
 import { styles } from "../styles";
 import { CalorieSummary, MealItem } from "../types";
-import { useAuth } from "../context/AuthContext";
 
 const initialSummary: CalorieSummary = {
   consumed: 1420,
@@ -88,6 +89,9 @@ export default function Index() {
   }, []);
 
   const handleToggleFavorite = async (item: MealItem) => {
+    // Getaran ringan saat tap tombol love
+    await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+
     const nextState = !item.isFavorite;
 
     setMenuList((prevList) =>
@@ -103,12 +107,17 @@ export default function Index() {
     }
   };
 
-  const handleTestPromiseDemo = () => {
+  const handleTestPromiseDemo = async () => {
+    await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     simulateAsyncOperation(true)
-      .then((resultMessage) => {
+      .then(async (resultMessage) => {
+        await Haptics.notificationAsync(
+          Haptics.NotificationFeedbackType.Success,
+        );
         Alert.alert("Promise Success (.then)", resultMessage);
       })
-      .catch((errMessage) => {
+      .catch(async (errMessage) => {
+        await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
         Alert.alert("Promise Reject (.catch)", errMessage);
       });
   };
@@ -121,8 +130,8 @@ export default function Index() {
     100,
   )}%`;
 
-  // HANDLER TAMBAH MEAL + PERINGATAN KALORI BERLEBIH
-  const handleAddMealToLog = (item: MealItem) => {
+  // HANDLER TAMBAH MEAL + HAPTIC FEEDBACK + PERINGATAN KALORI BERLEBIH
+  const handleAddMealToLog = async (item: MealItem) => {
     const newConsumed = summaryData.consumed + item.calories;
 
     setSummaryData((prev) => ({
@@ -131,6 +140,8 @@ export default function Index() {
     }));
 
     if (newConsumed > summaryData.target) {
+      // Getaran peringatan jika kalori melebihi target
+      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
       const excess = newConsumed - summaryData.target;
       Alert.alert(
         "⚠️ Peringatan Kalori Berlebih!",
@@ -138,6 +149,8 @@ export default function Index() {
         [{ text: "Paham", style: "destructive" }],
       );
     } else {
+      // Getaran sukses saat kalori bertambah normal
+      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       Alert.alert(
         "FitMeal Log",
         `${item.name} (+${item.calories} kkal) berhasil ditambahkan ke asupan harian!`,
@@ -223,9 +236,22 @@ export default function Index() {
           <Text style={styles.brandTitle}>FITMEAL</Text>
         </View>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+          {/* Tombol Buka Kamera Food Snap (Modul 5) */}
+          <Pressable
+            style={[styles.iconButton, { backgroundColor: "#dcfce7" }]}
+            onPress={async () => {
+              await Haptics.selectionAsync();
+              router.push("/camera");
+            }}
+            accessibilityLabel="Food Snap Kamera"
+          >
+            <Ionicons name="camera-outline" size={20} color="#15803d" />
+          </Pressable>
+
           <Pressable style={styles.iconButton} onPress={handleTestPromiseDemo}>
             <Ionicons name="flash-outline" size={20} color="#c27803" />
           </Pressable>
+
           <Pressable
             style={[styles.iconButton, { backgroundColor: "#fee2e2" }]}
             onPress={handleLogout}
@@ -286,7 +312,7 @@ export default function Index() {
               <Text
                 style={[
                   styles.remainingText,
-                  isOverLimit && { color: "#e74c3c" }, // Berubah warna merah jika minus
+                  isOverLimit && { color: "#e74c3c" },
                 ]}
               >
                 {remainingCalories} kkal
@@ -335,7 +361,10 @@ export default function Index() {
 
           <Pressable
             style={styles.primaryButton}
-            onPress={() => router.push("/favorites")}
+            onPress={async () => {
+              await Haptics.selectionAsync();
+              router.push("/favorites");
+            }}
           >
             <Ionicons name="heart-outline" size={18} color="white" />
             <Text style={styles.primaryButtonText}>Lihat Favorit</Text>
