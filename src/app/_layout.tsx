@@ -1,16 +1,68 @@
 import { FontDisplay, useFonts } from "expo-font";
+import * as Notifications from "expo-notifications";
 import { Stack, useRouter, useSegments } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
-import { useEffect } from "react";
-import { ActivityIndicator, View } from "react-native";
+import { useCallback, useEffect, useRef } from "react";
+import { ActivityIndicator, Platform, View } from "react-native";
 import { AuthProvider, useAuth } from "../context/AuthContext";
 
 SplashScreen.preventAutoHideAsync();
+
+// Konfigurasi perilaku notifikasi saat aplikasi di latar depan (Foreground)
+if (Platform.OS !== "web") {
+  Notifications.setNotificationHandler({
+    handleNotification: async () => ({
+      shouldPlaySound: true,
+      shouldSetBadge: false,
+      shouldShowBanner: true,
+      shouldShowList: true,
+    }),
+  });
+}
 
 function RouteGuardLayout() {
   const { session, isLoading } = useAuth();
   const segments = useSegments();
   const router = useRouter();
+  const notificationListener = useRef<Notifications.EventSubscription | null>(
+    null
+  );
+  const responseListener = useRef<Notifications.EventSubscription | null>(null);
+  const pendingRouteRef = useRef<string | null>(null);
+
+  const navigateToNotificationScreen = useCallback(
+    (screen: string) => {
+      if (screen === "/") {
+        router.replace("/");
+        return;
+      }
+      router.push(screen as any);
+    },
+    [router]
+  );
+
+  const routeToScreenFromNotification = useCallback(
+    (response: Notifications.NotificationResponse | null) => {
+      if (!response) return;
+
+      const data = response.notification.request.content.data;
+      console.log("Notification payload FITMEAL:", data);
+
+      const targetScreen =
+        typeof data?.screen === "string" && data.screen.trim().length > 0
+          ? data.screen.trim()
+          : "/";
+
+      // Hormati auth guard: tunda navigasi jika sesi masih memuat atau belum login
+      if (isLoading || !session) {
+        pendingRouteRef.current = targetScreen;
+        return;
+      }
+
+      navigateToNotificationScreen(targetScreen);
+    },
+    [isLoading, session, navigateToNotificationScreen]
+  );
 
   useEffect(() => {
     if (isLoading) return; // Jangan redirect saat masih memuat status sesi
@@ -28,7 +80,40 @@ function RouteGuardLayout() {
     else if (session && inAuthGroup) {
       router.replace("/");
     }
-  }, [session, segments, isLoading]);
+  }, [session, segments, isLoading, router]);
+
+  // Eksekusi navigasi tertunda dari notifikasi setelah user selesai login / sesi siap
+  useEffect(() => {
+    if (!isLoading && session && pendingRouteRef.current) {
+      const targetScreen = pendingRouteRef.current;
+      pendingRouteRef.current = null;
+      navigateToNotificationScreen(targetScreen);
+    }
+  }, [isLoading, session, navigateToNotificationScreen]);
+
+  // Lifecycle listener notifikasi: Cold Start, Foreground, dan Background/Tap
+  useEffect(() => {
+    if (Platform.OS === "web") return;
+
+    Notifications.getLastNotificationResponseAsync().then((response) => {
+      routeToScreenFromNotification(response);
+    });
+
+    notificationListener.current =
+      Notifications.addNotificationReceivedListener((notification) => {
+        console.log("Foreground notification:", notification.request.content);
+      });
+
+    responseListener.current =
+      Notifications.addNotificationResponseReceivedListener((response) => {
+        routeToScreenFromNotification(response);
+      });
+
+    return () => {
+      notificationListener.current?.remove();
+      responseListener.current?.remove();
+    };
+  }, [routeToScreenFromNotification]);
 
   if (isLoading) {
     return (
@@ -52,6 +137,7 @@ function RouteGuardLayout() {
       <Stack.Screen name="favorites" options={{ title: "Menu Favorit" }} />
       <Stack.Screen name="catalog" options={{ title: "Katalog Makanan" }} />
       <Stack.Screen name="detail/[id]" options={{ title: "Detail Menu" }} />
+      <Stack.Screen name="notifications" options={{ title: "Notifikasi" }} />
     </Stack>
   );
 }

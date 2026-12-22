@@ -15,6 +15,10 @@ import {
 } from "react-native";
 import { useAuth } from "../context/AuthContext";
 import {
+  cancelActiveMealReminder,
+  sendOverCalorieNotification,
+} from "../lib/notificationService";
+import {
   fetchMealsFromApi,
   simulateAsyncOperation,
   toggleFavoriteService,
@@ -139,10 +143,14 @@ export default function Index() {
       consumed: newConsumed,
     }));
 
+    // Batalkan otomatis pengingat makan aktif karena user sudah mencatat makanan
+    void cancelActiveMealReminder();
+
     if (newConsumed > summaryData.target) {
       // Getaran peringatan jika kalori melebihi target
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
       const excess = newConsumed - summaryData.target;
+      void sendOverCalorieNotification(excess);
       Alert.alert(
         "⚠️ Peringatan Kalori Berlebih!",
         `Asupan kalori harian kamu telah melebihi target sebanyak ${excess} kkal! Perhatikan konsumsi makanan kamu.`,
@@ -236,6 +244,18 @@ export default function Index() {
           <Text style={styles.brandTitle}>FITMEAL</Text>
         </View>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+          {/* Tombol Notifikasi FITMEAL (Modul 6) */}
+          <Pressable
+            style={[styles.iconButton, { backgroundColor: "#fdf6ec" }]}
+            onPress={async () => {
+              await Haptics.selectionAsync();
+              router.push("/notifications");
+            }}
+            accessibilityLabel="Notifikasi FITMEAL"
+          >
+            <Ionicons name="notifications-outline" size={20} color="#c27803" />
+          </Pressable>
+
           {/* Tombol Buka Kamera Food Snap (Modul 5) */}
           <Pressable
             style={[styles.iconButton, { backgroundColor: "#dcfce7" }]}

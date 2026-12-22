@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "997773460987",
+    "project_id": "pemogramanmobile-af68e",
+    "storage_bucket": "pemogramanmobile-af68e.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:997773460987:android:bcc08120437c21fdacf75e",
+        "android_client_info": {
+          "package_name": "com.danishwara24.codelab"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDdt3ZE4G4c86Yjz_iVux5XZTBh48XAgjY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:997773460987:android:855b06f346944330acf75e",
+        "android_client_info": {
+          "package_name": "com.danishwara24.modul1"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDdt3ZE4G4c86Yjz_iVux5XZTBh48XAgjY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
