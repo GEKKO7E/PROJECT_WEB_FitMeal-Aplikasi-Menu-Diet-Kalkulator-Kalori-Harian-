@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef } from "react";
 import { ActivityIndicator, Platform, View } from "react-native";
 import { AuthProvider, useAuth } from "../context/AuthContext";
 import { SettingsProvider } from "../context/SettingsContext";
+import { syncPushTokenForUser } from "../lib/notificationService";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -30,6 +31,7 @@ function RouteGuardLayout() {
   );
   const responseListener = useRef<Notifications.EventSubscription | null>(null);
   const pendingRouteRef = useRef<string | null>(null);
+  const syncedUserIdRef = useRef<string | null>(null);
 
   const navigateToNotificationScreen = useCallback(
     (screen: string) => {
@@ -91,6 +93,21 @@ function RouteGuardLayout() {
       navigateToNotificationScreen(targetScreen);
     }
   }, [isLoading, session, navigateToNotificationScreen]);
+
+  // Sinkronisasi push token otomatis ke Supabase setelah user login
+  useEffect(() => {
+    if (Platform.OS === "web" || isLoading) return;
+
+    const userId = session?.user?.id ?? null;
+    if (!userId) {
+      syncedUserIdRef.current = null;
+      return;
+    }
+
+    if (syncedUserIdRef.current === userId) return;
+    syncedUserIdRef.current = userId;
+    void syncPushTokenForUser(userId);
+  }, [isLoading, session?.user?.id]);
 
   // Lifecycle listener notifikasi: Cold Start, Foreground, dan Background/Tap
   useEffect(() => {

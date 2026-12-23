@@ -12,25 +12,38 @@ import {
   Text,
   View,
 } from "react-native";
+import { useAuth } from "../context/AuthContext";
 import { useSettings } from "../context/SettingsContext";
 import {
   cancelActiveMealReminder,
   getActiveMealReminderId,
   getAllScheduledReminders,
   registerForPushNotificationsAsync,
+  savePushTokenToSupabase,
   scheduleDailyLunchReminder,
-  scheduleMealReminder,
 } from "../lib/notificationService";
+
+const PRESET_TIMES = [
+  { label: "Sarapan", hour: 7, minute: 0 },
+  { label: "Makan Siang", hour: 12, minute: 0 },
+  { label: "Makan Malam", hour: 19, minute: 0 },
+] as const;
+
+const padTime = (value: number) => String(value).padStart(2, "0");
 
 export default function NotificationsScreen() {
   const router = useRouter();
+  const { user } = useAuth();
   const { colors, triggerHaptic } = useSettings();
   const [expoPushToken, setExpoPushToken] = useState<string>("");
+  const [tokenSaved, setTokenSaved] = useState<boolean>(false);
   const [loadingToken, setLoadingToken] = useState<boolean>(false);
   const [activeReminderId, setActiveReminderId] = useState<string | null>(() =>
     getActiveMealReminderId()
   );
   const [scheduledCount, setScheduledCount] = useState<number>(0);
+  const [selectedHour, setSelectedHour] = useState<number>(12);
+  const [selectedMinute, setSelectedMinute] = useState<number>(0);
 
   const refreshScheduledStatus = async () => {
     const scheduled = await getAllScheduledReminders();
@@ -57,10 +70,17 @@ export default function NotificationsScreen() {
       const token = await registerForPushNotificationsAsync();
       if (token) {
         setExpoPushToken(token);
+        let saved = false;
+        if (user?.id) {
+          saved = await savePushTokenToSupabase(user.id, token);
+        }
+        setTokenSaved(saved);
         await triggerHaptic("success");
         Alert.alert(
-          "Token Berhasil Didapat",
-          "Perangkat siap menerima push notification dari server FITMEAL."
+          "Notifikasi Push Aktif",
+          saved
+            ? "Perangkat berhasil didaftarkan ke server FITMEAL."
+            : "Token berhasil diperoleh. Perangkat siap menerima push notification."
         );
       }
     } catch (error: unknown) {
@@ -81,26 +101,30 @@ export default function NotificationsScreen() {
     Alert.alert("Tersalin", "ExponentPushToken berhasil disalin ke clipboard.");
   };
 
-  const handleScheduleDemoReminder = async () => {
-    await triggerHaptic("light");
-    const id = await scheduleMealReminder(5);
-    if (id) {
-      await refreshScheduledStatus();
-      Alert.alert(
-        "Pengingat Dijadwalkan",
-        "Pengingat makan akan muncul dalam 5 detik. Jika kamu mencatat makanan (+) di Beranda sebelum waktunya, pengingat ini otomatis dibatalkan."
-      );
-    }
+  const adjustHour = (delta: number) => {
+    void triggerHaptic("selection");
+    setSelectedHour((prev) => (prev + delta + 24) % 24);
   };
 
-  const handleScheduleDailyLunch = async () => {
+  const adjustMinute = (delta: number) => {
+    void triggerHaptic("selection");
+    setSelectedMinute((prev) => (prev + delta + 60) % 60);
+  };
+
+  const handleSelectPreset = (hour: number, minute: number) => {
+    void triggerHaptic("selection");
+    setSelectedHour(hour);
+    setSelectedMinute(minute);
+  };
+
+  const handleScheduleCustomReminder = async () => {
     await triggerHaptic("light");
-    const id = await scheduleDailyLunchReminder(12, 0);
+    const id = await scheduleDailyLunchReminder(selectedHour, selectedMinute);
     if (id) {
       await refreshScheduledStatus();
       Alert.alert(
-        "Alarm Harian Aktif",
-        "Pengingat makan siang sehat dijadwalkan setiap hari pukul 12:00."
+        "Pengingat Disimpan",
+        `Pengingat makan harian dijadwalkan setiap hari pukul ${padTime(selectedHour)}:${padTime(selectedMinute)}.`
       );
     }
   };
@@ -163,7 +187,7 @@ export default function NotificationsScreen() {
           perangkatmu.
         </Text>
 
-        {/* Card Remote Push Token */}
+        {/* Card Remote Push Notification */}
         <View
           style={[
             styles.card,
@@ -176,43 +200,57 @@ export default function NotificationsScreen() {
               Remote Push Notification
             </Text>
           </View>
-          <Text style={[styles.cardLabel, { color: colors.accent }]}>
-            EXPONENT PUSH TOKEN
-          </Text>
-          <View
-            style={[
-              styles.tokenBox,
-              {
-                backgroundColor: colors.surfaceMuted,
-                borderColor: colors.border,
-              },
-            ]}
-          >
-            <Text
-              style={[styles.tokenText, { color: colors.text }]}
-              selectable
-            >
-              {expoPushToken ||
-                "Belum ada token. Tekan tombol di bawah untuk mengambil token perangkat."}
-            </Text>
-          </View>
 
-          {expoPushToken ? (
-            <Pressable
-              style={[
-                styles.secondaryBtn,
-                {
-                  backgroundColor: colors.accentSoft,
-                  borderColor: colors.accentBorder,
-                },
-              ]}
-              onPress={handleCopyToken}
-            >
-              <Ionicons name="copy-outline" size={16} color={colors.text} />
-              <Text style={[styles.secondaryBtnText, { color: colors.text }]}>
-                Salin Token
+          <Text style={[styles.helperText, { color: colors.textMuted }]}>
+            {tokenSaved
+              ? "Perangkat sudah terdaftar dan siap menerima notifikasi jarak jauh dari server FITMEAL."
+              : "Aktifkan untuk mendaftarkan perangkatmu secara aman ke server FITMEAL."}
+          </Text>
+
+          {/* Token mentah hanya ditampilkan saat mode development (__DEV__) agar aman di build rilis */}
+          {__DEV__ ? (
+            <>
+              <Text style={[styles.cardLabel, { color: colors.accent }]}>
+                EXPONENT PUSH TOKEN (DEV ONLY)
               </Text>
-            </Pressable>
+              <View
+                style={[
+                  styles.tokenBox,
+                  {
+                    backgroundColor: colors.surfaceMuted,
+                    borderColor: colors.border,
+                  },
+                ]}
+              >
+                <Text
+                  style={[styles.tokenText, { color: colors.text }]}
+                  selectable
+                >
+                  {expoPushToken ||
+                    "Belum ada token. Tekan tombol di bawah untuk mengambil token perangkat."}
+                </Text>
+              </View>
+
+              {expoPushToken ? (
+                <Pressable
+                  style={[
+                    styles.secondaryBtn,
+                    {
+                      backgroundColor: colors.accentSoft,
+                      borderColor: colors.accentBorder,
+                    },
+                  ]}
+                  onPress={handleCopyToken}
+                >
+                  <Ionicons name="copy-outline" size={16} color={colors.text} />
+                  <Text
+                    style={[styles.secondaryBtnText, { color: colors.text }]}
+                  >
+                    Salin Token
+                  </Text>
+                </Pressable>
+              ) : null}
+            </>
           ) : null}
 
           <Pressable
@@ -234,7 +272,9 @@ export default function NotificationsScreen() {
                   color="#ffffff"
                 />
                 <Text style={styles.primaryBtnText}>
-                  Aktifkan Notifikasi & Ambil Token
+                  {__DEV__
+                    ? "Aktifkan Notifikasi & Ambil Token"
+                    : "Aktifkan Notifikasi Push"}
                 </Text>
               </>
             )}
@@ -281,29 +321,110 @@ export default function NotificationsScreen() {
             (+) di Beranda akan otomatis membatalkan pengingat makan aktif.
           </Text>
 
-          <Pressable
-            style={[styles.primaryBtn, { backgroundColor: colors.primary }]}
-            onPress={handleScheduleDemoReminder}
-          >
-            <Ionicons name="timer-outline" size={18} color="#ffffff" />
-            <Text style={styles.primaryBtnText}>
-              Jadwalkan Pengingat (5 Detik - Demo)
-            </Text>
-          </Pressable>
+          <Text style={[styles.cardLabel, { color: colors.accent }]}>
+            PILIH JAM PENGINGAT HARIAN
+          </Text>
 
-          <Pressable
+          <View style={styles.presetRow}>
+            {PRESET_TIMES.map((preset) => {
+              const isSelected =
+                selectedHour === preset.hour &&
+                selectedMinute === preset.minute;
+              return (
+                <Pressable
+                  key={preset.label}
+                  style={[
+                    styles.presetChip,
+                    {
+                      backgroundColor: isSelected
+                        ? colors.primary
+                        : colors.surfaceMuted,
+                      borderColor: isSelected ? colors.primary : colors.border,
+                    },
+                  ]}
+                  onPress={() => handleSelectPreset(preset.hour, preset.minute)}
+                >
+                  <Text
+                    style={[
+                      styles.presetChipText,
+                      { color: isSelected ? "#ffffff" : colors.text },
+                    ]}
+                  >
+                    {preset.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+
+          <View
             style={[
-              styles.secondaryBtn,
+              styles.timePickerBox,
               {
-                backgroundColor: colors.accentSoft,
-                borderColor: colors.accentBorder,
+                backgroundColor: colors.surfaceMuted,
+                borderColor: colors.border,
               },
             ]}
-            onPress={handleScheduleDailyLunch}
           >
-            <Ionicons name="sunny-outline" size={18} color={colors.text} />
-            <Text style={[styles.secondaryBtnText, { color: colors.text }]}>
-              Jadwalkan Makan Siang Harian (12:00)
+            <View style={styles.timeUnit}>
+              <Pressable
+                style={[
+                  styles.timeStepBtn,
+                  { backgroundColor: colors.surface, borderColor: colors.border },
+                ]}
+                onPress={() => adjustHour(1)}
+              >
+                <Ionicons name="chevron-up" size={18} color={colors.text} />
+              </Pressable>
+              <Text style={[styles.timeValue, { color: colors.text }]}>
+                {padTime(selectedHour)}
+              </Text>
+              <Pressable
+                style={[
+                  styles.timeStepBtn,
+                  { backgroundColor: colors.surface, borderColor: colors.border },
+                ]}
+                onPress={() => adjustHour(-1)}
+              >
+                <Ionicons name="chevron-down" size={18} color={colors.text} />
+              </Pressable>
+            </View>
+
+            <Text style={[styles.timeColon, { color: colors.text }]}>:</Text>
+
+            <View style={styles.timeUnit}>
+              <Pressable
+                style={[
+                  styles.timeStepBtn,
+                  { backgroundColor: colors.surface, borderColor: colors.border },
+                ]}
+                onPress={() => adjustMinute(5)}
+              >
+                <Ionicons name="chevron-up" size={18} color={colors.text} />
+              </Pressable>
+              <Text style={[styles.timeValue, { color: colors.text }]}>
+                {padTime(selectedMinute)}
+              </Text>
+              <Pressable
+                style={[
+                  styles.timeStepBtn,
+                  { backgroundColor: colors.surface, borderColor: colors.border },
+                ]}
+                onPress={() => adjustMinute(-5)}
+              >
+                <Ionicons name="chevron-down" size={18} color={colors.text} />
+              </Pressable>
+            </View>
+          </View>
+
+          <Pressable
+            style={[styles.primaryBtn, { backgroundColor: colors.primary }]}
+            onPress={handleScheduleCustomReminder}
+          >
+            <Ionicons name="alarm-outline" size={18} color="#ffffff" />
+            <Text style={styles.primaryBtnText}>
+              Simpan Pengingat ({padTime(selectedHour)}:
+              {padTime(selectedMinute)})
             </Text>
           </Pressable>
 
@@ -520,5 +641,55 @@ const styles = StyleSheet.create({
   },
   btnDisabled: {
     opacity: 0.6,
+  },
+  presetRow: {
+    flexDirection: "row",
+    gap: 8,
+    flexWrap: "wrap",
+  },
+  presetChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  presetChipText: {
+    fontFamily: "Roboto",
+    fontSize: 12,
+    fontWeight: "600",
+  },
+  timePickerBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 16,
+    borderRadius: 14,
+    borderWidth: 1,
+    paddingVertical: 14,
+    paddingHorizontal: 20,
+  },
+  timeUnit: {
+    alignItems: "center",
+    gap: 6,
+  },
+  timeStepBtn: {
+    width: 44,
+    height: 32,
+    borderRadius: 8,
+    borderWidth: 1,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  timeValue: {
+    fontFamily: "Roboto",
+    fontSize: 28,
+    fontWeight: "bold",
+    minWidth: 46,
+    textAlign: "center",
+  },
+  timeColon: {
+    fontFamily: "Roboto",
+    fontSize: 28,
+    fontWeight: "bold",
   },
 });

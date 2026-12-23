@@ -27,11 +27,11 @@ import { styles } from "../styles";
 import { CalorieSummary, MealItem } from "../types";
 
 const initialSummary: CalorieSummary = {
-  consumed: 1420,
+  consumed: 0,
   target: 2100,
-  carbs: { current: 180, target: 250 },
-  protein: { current: 95, target: 120 },
-  fat: { current: 38, target: 60 },
+  carbs: { current: 0, target: 250 },
+  protein: { current: 0, target: 120 },
+  fat: { current: 0, target: 60 },
 };
 
 export default function Index() {
@@ -140,6 +140,9 @@ export default function Index() {
     setSummaryData((prev) => ({
       ...prev,
       consumed: newConsumed,
+      carbs: { ...prev.carbs, current: prev.carbs.current + (item.carbs ?? 0) },
+      protein: { ...prev.protein, current: prev.protein.current + (item.protein ?? 0) },
+      fat: { ...prev.fat, current: prev.fat.current + (item.fat ?? 0) },
     }));
 
     // Batalkan otomatis pengingat makan aktif karena user sudah mencatat makanan
@@ -245,6 +248,14 @@ export default function Index() {
     );
   };
 
+  const todayLabel = new Date()
+    .toLocaleDateString("id-ID", {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+    })
+    .toUpperCase();
+
   return (
     <ScrollView
       style={[styles.container, { backgroundColor: colors.background }]}
@@ -308,7 +319,7 @@ export default function Index() {
       {/* Greeting */}
       <View style={styles.greetingSection}>
         <Text style={[styles.dateText, { color: colors.accent }]}>
-          SENIN, 24 OKTOBER
+          {todayLabel}
         </Text>
         <Text style={[styles.greetingTitle, { color: colors.text }]}>
           Halo, {userName}.

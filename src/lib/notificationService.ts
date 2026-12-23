@@ -3,6 +3,7 @@ import * as Device from "expo-device";
 import * as Notifications from "expo-notifications";
 import { AndroidImportance } from "expo-notifications";
 import Constants from "expo-constants";
+import { supabase } from "../services/supabase";
 
 // Menyimpan ID pengingat jadwal makan aktif agar bisa dibatalkan secara spesifik
 let activeMealReminderId: string | null = null;
@@ -11,14 +12,18 @@ let activeMealReminderId: string | null = null;
  * Pipeline pendaftaran token push jarak jauh (Remote Push Notification).
  * Langkah: cek perangkat fisik -> setup channel Android -> minta izin -> ambil ExponentPushToken.
  */
-export async function registerForPushNotificationsAsync(): Promise<
-  string | null
-> {
+export async function registerForPushNotificationsAsync(options?: {
+  silent?: boolean;
+}): Promise<string | null> {
+  const silent = options?.silent ?? false;
+
   if (Platform.OS === "web") {
-    Alert.alert(
-      "Mode Web",
-      "Push notification jarak jauh memerlukan perangkat Android/iOS fisik."
-    );
+    if (!silent) {
+      Alert.alert(
+        "Mode Web",
+        "Push notification jarak jauh memerlukan perangkat Android/iOS fisik."
+      );
+    }
     return null;
   }
 
@@ -26,10 +31,12 @@ export async function registerForPushNotificationsAsync(): Promise<
 
   // STEP 1: Validasi perangkat fisik
   if (!Device.isDevice) {
-    Alert.alert(
-      "Perangkat Fisik Diperlukan",
-      "Remote Push Notification hanya dapat digunakan pada perangkat fisik, bukan emulator."
-    );
+    if (!silent) {
+      Alert.alert(
+        "Perangkat Fisik Diperlukan",
+        "Remote Push Notification hanya dapat digunakan pada perangkat fisik, bukan emulator."
+      );
+    }
     return null;
   }
 
@@ -57,10 +64,12 @@ export async function registerForPushNotificationsAsync(): Promise<
   }
 
   if (finalStatus !== "granted") {
-    Alert.alert(
-      "Izin Ditolak",
-      "Aktifkan izin notifikasi di pengaturan perangkat untuk menerima pengingat FITMEAL."
-    );
+    if (!silent) {
+      Alert.alert(
+        "Izin Ditolak",
+        "Aktifkan izin notifikasi di pengaturan perangkat untuk menerima pengingat FITMEAL."
+      );
+    }
     return null;
   }
 
@@ -74,17 +83,56 @@ export async function registerForPushNotificationsAsync(): Promise<
       projectId ? { projectId } : undefined
     );
     token = pushTokenData.data;
-    console.log("FITMEAL ExponentPushToken:", token);
+    if (__DEV__) {
+      console.log("FITMEAL ExponentPushToken:", token);
+    }
   } catch (error: unknown) {
     console.error("Gagal mendapatkan push token:", error);
-    const message =
-      error instanceof Error
-        ? error.message
-        : "Gagal mengambil ExponentPushToken. Pastikan berjalan di development build dengan konfigurasi FCM.";
-    Alert.alert("Push Token Error", message);
+    if (!silent) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : "Gagal mengambil ExponentPushToken. Pastikan berjalan di development build dengan konfigurasi FCM.";
+      Alert.alert("Push Token Error", message);
+    }
   }
 
   return token;
+}
+
+/**
+ * Menyimpan atau memperbarui ExponentPushToken pengguna ke tabel Supabase `push_tokens`.
+ * Dilindungi Row Level Security (RLS) sehingga hanya pemilik akun yang dapat menulis tokennya.
+ */
+export async function savePushTokenToSupabase(
+  userId: string,
+  token: string
+): Promise<boolean> {
+  const { error } = await supabase.from("push_tokens").upsert(
+    {
+      user_id: userId,
+      expo_push_token: token,
+      platform: Platform.OS,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: "expo_push_token" }
+  );
+
+  if (error) {
+    console.error("Gagal menyimpan push token ke Supabase:", error.message);
+    return false;
+  }
+
+  return true;
+}
+
+/**
+ * Sinkronisasi push token secara senyap di latar belakang (dipanggil setelah user login).
+ */
+export async function syncPushTokenForUser(userId: string): Promise<void> {
+  const token = await registerForPushNotificationsAsync({ silent: true });
+  if (!token) return;
+  await savePushTokenToSupabase(userId, token);
 }
 
 /**
