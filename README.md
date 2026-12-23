@@ -1,56 +1,97 @@
-# Welcome to your Expo app 👋
+# FITMEAL 🥗
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+**FITMEAL** adalah aplikasi mobile pemantau kalori, nutrisi harian, dan katalog resep sehat berbasis **React Native (Expo)** yang dikembangkan secara bertahap untuk mendukung pola makan sehat yang konsisten dan seimbang (*"Diet Sehat & Tetap Lezat"*).
 
-## Get started
+> **Catatan:** Dokumen ini masih bersifat ringkasan awal (tentang aplikasi dan cara kerjanya). Panduan instalasi lengkap dan **cara penggunaan** untuk versi aplikasi yang dapat diunduh akan ditambahkan pada tahap rilis berikutnya.
 
-1. Install dependencies
+---
 
-   ```bash
-   npm install
-   ```
+## Fitur Utama
 
-2. Start the app
+- **Autentikasi Pengguna** — Login dan manajemen sesi menggunakan **Supabase Auth** lengkap dengan *route guard* otomatis.
+- **Pemantau Kalori & Nutrisi Harian** — Ringkasan asupan kalori, sisa target harian, *progress bar*, serta rincian makro (Karbohidrat, Protein, Lemak) dengan peringatan otomatis ketika kalori melampaui target.
+- **Katalog & Detail Menu Sehat** — Daftar rekomendasi resep yang diambil dari API beserta informasi kalori, protein, waktu masak, dan halaman detail menu.
+- **Menu Favorit** — Menyimpan dan mengelola daftar makanan sehat favorit pengguna.
+- **Akses Perangkat (Native Device Access)** — Fitur **Kamera (Food Snap)** dan pemilihan dokumen.
+- **Notifikasi Lokal & Push Notification**
+  - Notifikasi lokal instan saat asupan kalori melebihi target harian.
+  - Pengingat jadwal makan terjadwal & alarm makan siang harian berulang (`12:00`).
+  - Pembatalan otomatis pengingat makan aktif ketika pengguna sudah mencatat makanan di Beranda.
+  - Pendaftaran dan penyalinan `ExponentPushToken` untuk notifikasi jarak jauh (*remote push*) melalui Expo Push Service & Firebase Cloud Messaging (FCM v1).
+  - Penanganan siklus hidup notifikasi (*foreground*, *background*, dan *cold-start*) dengan *deep linking* ke layar tujuan sesuai payload `data.screen`.
+- **Halaman Pengaturan (`/settings`)** — Pengaturan **Dark Mode**, toggle **Notifikasi FITMEAL**, toggle **Getaran (Haptics)**, akses ke pengelolaan pengingat & push token, serta informasi akun.
 
-   ```bash
-   npx expo start
-   ```
+---
 
-In the output, you'll find options to open the app in a
+## Teknologi yang Digunakan
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
+| Komponen | Teknologi |
+| --- | --- |
+| Framework Mobile | Expo (SDK 58) & React Native |
+| Bahasa | TypeScript |
+| Navigasi & Routing | Expo Router (*file-based routing*) |
+| Autentikasi & Backend | Supabase Auth (`@supabase/supabase-js`) |
+| Penyimpanan Preferensi | `expo-secure-store` (mobile) / `localStorage` (web) |
+| Notifikasi | `expo-notifications`, `expo-device`, `expo-constants` (FCM v1 via EAS) |
+| Fitur Perangkat | `expo-camera`, `expo-haptics`, `expo-clipboard` |
+| Build & Distribusi | EAS Build (`expo-dev-client`) |
 
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
+---
 
-## Get a fresh project
+## Struktur Proyek
 
-When you're ready, run:
-
-```bash
-npm run reset-project
+```text
+src/
+├── app/
+│   ├── (auth)/
+│   │   └── login.tsx          # Halaman autentikasi pengguna
+│   ├── detail/
+│   │   └── [id].tsx           # Halaman detail resep & nutrisi menu
+│   ├── _layout.tsx            # Root layout, Auth guard, & listener notifikasi
+│   ├── index.tsx              # Beranda (ringkasan kalori & daftar menu sehat)
+│   ├── catalog.tsx            # Katalog makanan sehat
+│   ├── favorites.tsx          # Daftar menu favorit
+│   ├── camera.tsx             # Fitur kamera Food Snap
+│   ├── document.tsx           # Fitur pemilihan dokumen
+│   ├── settings.tsx           # Pengaturan (Dark Mode, Notifikasi, Getaran)
+│   └── notifications.tsx      # Kelola pengingat jadwal makan & push token
+├── context/
+│   ├── AuthContext.tsx        # State & manajemen sesi Supabase
+│   └── SettingsContext.tsx    # State tema (Dark Mode), Haptics, & Notifikasi
+├── lib/
+│   └── notificationService.ts # Pipeline token push, jadwal, & pembatalan notifikasi
+├── services/
+│   ├── mealService.ts         # Fetch data resep API & manajemen favorit
+│   └── supabase.ts            # Konfigurasi klien Supabase
+├── styles.ts                  # Gaya dasar antarmuka Beranda
+└── types.ts                   # Definisi tipe TypeScript (MealItem, CalorieSummary)
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+---
 
-### Other setup steps
+## Cara Kerja Aplikasi
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+### 1. Autentikasi & Proteksi Rute
+Saat aplikasi dibuka, `AuthProvider` memeriksa sesi aktif dari Supabase. `RouteGuardLayout` di `src/app/_layout.tsx` akan mengarahkan pengguna yang belum login ke halaman `/(auth)/login`, dan mengarahkan pengguna yang sudah login ke halaman Beranda (`/`).
 
-## Learn more
+### 2. Data Menu & Pelacakan Kalori
+- Halaman Beranda memuat daftar resep sehat dari API melalui `fetchMealsFromApi()`.
+- Pengguna dapat menambahkan makanan ke asupan harian dengan tombol `+`, yang langsung memperbarui total kalori dan *progress bar*.
+- Jika asupan melebihi target harian, aplikasi memberikan umpan balik visual (indikator merah), getaran peringatan (*haptics*), dialog peringatan, dan memicu notifikasi lokal instan.
 
-To learn more about developing your project with Expo, look at the following resources:
+### 3. Pengaturan Aplikasi (Tema, Notifikasi, Getaran)
+- `SettingsProvider` (`src/context/SettingsContext.tsx`) mengelola state **Dark Mode**, **Notifikasi FITMEAL**, dan **Getaran (Haptics)** secara global.
+- Setiap perubahan langsung tersimpan di perangkat menggunakan `expo-secure-store` (atau `localStorage` di web) sehingga preferensi pengguna tetap bertahan saat aplikasi dibuka kembali.
+- Helper `triggerHaptic()` memastikan efek getar hanya aktif ketika opsi **Getaran** dinyalakan.
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+### 4. Mekanisme Notifikasi & Perutean (*Deep Linking*)
+- **Notifikasi Lokal & Terjadwal:** `notificationService.ts` menangani pembuatan notifikasi instan, penjadwalan timer demo (`5 detik`), alarm makan siang harian berulang (`12:00`), dan pembatalan pengingat spesifik menggunakan `notificationId`. Saat pengguna mencatat makanan di Beranda, pengingat makan aktif dibatalkan secara otomatis.
+- **Notifikasi Push Jarak Jauh (*Remote Push*):** Aplikasi memvalidasi perangkat fisik (`Device.isDevice`), menyiapkan *notification channel* Android, meminta izin OS, lalu mengambil `ExponentPushToken` unik perangkat untuk pengujian pengiriman pesan dari server/Expo Push Service melalui kredensial FCM v1.
+- **Siklus Hidup & Navigasi:** `src/app/_layout.tsx` memasang listener untuk kondisi *Foreground*, *Background/Tap*, dan *Cold Start*. Saat notifikasi diketuk, aplikasi membaca `data.screen` dan mengarahkan pengguna ke layar tujuan (dengan tetap menghormati status login: navigasi ditunda sampai sesi pengguna siap).
 
-## Join the community
+---
 
-Join our community of developers creating universal apps.
+## Status Pengembangan & Cara Penggunaan
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+- **Status saat ini:** Tahap pengembangan & pengujian menggunakan *development build* (Android APK).
+- **Cara penggunaan & panduan unduh:** *Akan dilengkapi setelah versi rilis aplikasi siap diunduh.*
