@@ -1,5 +1,4 @@
 import { Ionicons } from "@expo/vector-icons";
-import * as Haptics from "expo-haptics";
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import {
@@ -14,6 +13,7 @@ import {
   View,
 } from "react-native";
 import { useAuth } from "../context/AuthContext";
+import { useSettings } from "../context/SettingsContext";
 import {
   cancelActiveMealReminder,
   sendOverCalorieNotification,
@@ -37,6 +37,7 @@ const initialSummary: CalorieSummary = {
 export default function Index() {
   const router = useRouter();
   const { user, signOut } = useAuth();
+  const { colors, notificationsEnabled, triggerHaptic } = useSettings();
   const userName: string =
     user?.user_metadata?.full_name ||
     user?.email?.split("@")[0] ||
@@ -94,7 +95,7 @@ export default function Index() {
 
   const handleToggleFavorite = async (item: MealItem) => {
     // Getaran ringan saat tap tombol love
-    await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    await triggerHaptic("light");
 
     const nextState = !item.isFavorite;
 
@@ -112,16 +113,14 @@ export default function Index() {
   };
 
   const handleTestPromiseDemo = async () => {
-    await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    await triggerHaptic("medium");
     simulateAsyncOperation(true)
       .then(async (resultMessage) => {
-        await Haptics.notificationAsync(
-          Haptics.NotificationFeedbackType.Success,
-        );
+        await triggerHaptic("success");
         Alert.alert("Promise Success (.then)", resultMessage);
       })
       .catch(async (errMessage) => {
-        await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+        await triggerHaptic("error");
         Alert.alert("Promise Reject (.catch)", errMessage);
       });
   };
@@ -148,9 +147,11 @@ export default function Index() {
 
     if (newConsumed > summaryData.target) {
       // Getaran peringatan jika kalori melebihi target
-      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+      await triggerHaptic("warning");
       const excess = newConsumed - summaryData.target;
-      void sendOverCalorieNotification(excess);
+      if (notificationsEnabled) {
+        void sendOverCalorieNotification(excess);
+      }
       Alert.alert(
         "⚠️ Peringatan Kalori Berlebih!",
         `Asupan kalori harian kamu telah melebihi target sebanyak ${excess} kkal! Perhatikan konsumsi makanan kamu.`,
@@ -158,7 +159,7 @@ export default function Index() {
       );
     } else {
       // Getaran sukses saat kalori bertambah normal
-      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      await triggerHaptic("success");
       Alert.alert(
         "FitMeal Log",
         `${item.name} (+${item.calories} kkal) berhasil ditambahkan ke asupan harian!`,
@@ -170,7 +171,10 @@ export default function Index() {
     return (
       <Pressable
         key={item.id}
-        style={styles.foodCard}
+        style={[
+          styles.foodCard,
+          { backgroundColor: colors.surface, borderColor: colors.border },
+        ]}
         onPress={() =>
           router.push({
             pathname: `/detail/${item.id}`,
@@ -208,26 +212,32 @@ export default function Index() {
             </Pressable>
           </View>
 
-          <Text style={styles.foodTitle} numberOfLines={1}>
+          <Text
+            style={[styles.foodTitle, { color: colors.text }]}
+            numberOfLines={1}
+          >
             {item.name}
           </Text>
-          <Text style={styles.foodSubtitle}>
+          <Text style={[styles.foodSubtitle, { color: colors.textMuted }]}>
             {item.protein}g Protein • {item.timeMinutes} mnt
           </Text>
 
           <View style={styles.foodFooter}>
-            <Text style={styles.calorieCount}>
-              {item.calories} <Text style={styles.macroSub}>kkal</Text>
+            <Text style={[styles.calorieCount, { color: colors.text }]}>
+              {item.calories}{" "}
+              <Text style={[styles.macroSub, { color: colors.textMuted }]}>
+                kkal
+              </Text>
             </Text>
 
             <Pressable
-              style={styles.addButton}
+              style={[styles.addButton, { borderColor: colors.border }]}
               onPress={(e) => {
                 e.stopPropagation();
                 handleAddMealToLog(item);
               }}
             >
-              <Ionicons name="add" size={16} color="#0e2d1f" />
+              <Ionicons name="add" size={16} color={colors.text} />
             </Pressable>
           </View>
         </View>
@@ -236,64 +246,86 @@ export default function Index() {
   };
 
   return (
-    <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
+    <ScrollView
+      style={[styles.container, { backgroundColor: colors.background }]}
+      showsVerticalScrollIndicator={false}
+    >
       {/* Header */}
-      <View style={styles.header}>
+      <View
+        style={[
+          styles.header,
+          {
+            backgroundColor: colors.surface,
+            borderBottomColor: colors.border,
+          },
+        ]}
+      >
         <View style={styles.brandContainer}>
-          <Ionicons name="leaf-outline" size={20} color="#0e2d1f" />
-          <Text style={styles.brandTitle}>FITMEAL</Text>
+          <Ionicons name="leaf-outline" size={20} color={colors.text} />
+          <Text style={[styles.brandTitle, { color: colors.text }]}>
+            FITMEAL
+          </Text>
         </View>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-          {/* Tombol Notifikasi FITMEAL (Modul 6) */}
+          {/* Tombol Pengaturan (Notifikasi, Dark Mode, Getaran) */}
           <Pressable
-            style={[styles.iconButton, { backgroundColor: "#fdf6ec" }]}
+            style={[styles.iconButton, { backgroundColor: colors.surfaceMuted }]}
             onPress={async () => {
-              await Haptics.selectionAsync();
-              router.push("/notifications");
+              await triggerHaptic("selection");
+              router.push("/settings");
             }}
-            accessibilityLabel="Notifikasi FITMEAL"
+            accessibilityLabel="Pengaturan FITMEAL"
           >
-            <Ionicons name="notifications-outline" size={20} color="#c27803" />
+            <Ionicons name="settings-outline" size={20} color={colors.text} />
           </Pressable>
 
           {/* Tombol Buka Kamera Food Snap (Modul 5) */}
           <Pressable
-            style={[styles.iconButton, { backgroundColor: "#dcfce7" }]}
+            style={[styles.iconButton, { backgroundColor: colors.successSoft }]}
             onPress={async () => {
-              await Haptics.selectionAsync();
+              await triggerHaptic("selection");
               router.push("/camera");
             }}
             accessibilityLabel="Food Snap Kamera"
           >
-            <Ionicons name="camera-outline" size={20} color="#15803d" />
+            <Ionicons name="camera-outline" size={20} color={colors.success} />
           </Pressable>
 
           <Pressable style={styles.iconButton} onPress={handleTestPromiseDemo}>
-            <Ionicons name="flash-outline" size={20} color="#c27803" />
+            <Ionicons name="flash-outline" size={20} color={colors.accent} />
           </Pressable>
 
           <Pressable
-            style={[styles.iconButton, { backgroundColor: "#fee2e2" }]}
+            style={[styles.iconButton, { backgroundColor: colors.dangerSoft }]}
             onPress={handleLogout}
             accessibilityLabel="Keluar"
           >
-            <Ionicons name="log-out-outline" size={20} color="#dc2626" />
+            <Ionicons name="log-out-outline" size={20} color={colors.danger} />
           </Pressable>
         </View>
       </View>
 
       {/* Greeting */}
       <View style={styles.greetingSection}>
-        <Text style={styles.dateText}>SENIN, 24 OKTOBER</Text>
-        <Text style={styles.greetingTitle}>Halo, {userName}.</Text>
-        <Text style={styles.greetingSubtitle}>
+        <Text style={[styles.dateText, { color: colors.accent }]}>
+          SENIN, 24 OKTOBER
+        </Text>
+        <Text style={[styles.greetingTitle, { color: colors.text }]}>
+          Halo, {userName}.
+        </Text>
+        <Text style={[styles.greetingSubtitle, { color: colors.textMuted }]}>
           Target kalori harian siap dicapai hari ini.
         </Text>
       </View>
 
       {/* Calorie Card */}
       <View style={styles.cardContainer}>
-        <View style={styles.calorieCard}>
+        <View
+          style={[
+            styles.calorieCard,
+            { backgroundColor: colors.surface, borderColor: colors.border },
+          ]}
+        >
           {/* Banner Peringatan Jika Berlebih */}
           {isOverLimit && (
             <View
@@ -319,19 +351,26 @@ export default function Index() {
 
           <View style={styles.calorieHeader}>
             <View>
-              <Text style={styles.sectionLabel}>ASUPAN HARI INI</Text>
-              <Text style={styles.calorieMainText}>
+              <Text style={[styles.sectionLabel, { color: colors.textMuted }]}>
+                ASUPAN HARI INI
+              </Text>
+              <Text style={[styles.calorieMainText, { color: colors.text }]}>
                 {summaryData.consumed.toLocaleString()}{" "}
-                <Text style={styles.calorieSubText}>
+                <Text
+                  style={[styles.calorieSubText, { color: colors.textMuted }]}
+                >
                   / {summaryData.target.toLocaleString()} kkal
                 </Text>
               </Text>
             </View>
             <View style={{ alignItems: "flex-end" }}>
-              <Text style={styles.sectionLabel}>TERSISA</Text>
+              <Text style={[styles.sectionLabel, { color: colors.textMuted }]}>
+                TERSISA
+              </Text>
               <Text
                 style={[
                   styles.remainingText,
+                  { color: colors.accent },
                   isOverLimit && { color: "#e74c3c" },
                 ]}
               >
@@ -341,7 +380,12 @@ export default function Index() {
           </View>
 
           {/* Progress Bar (Merah jika Berlebih) */}
-          <View style={styles.progressBarBg}>
+          <View
+            style={[
+              styles.progressBarBg,
+              { backgroundColor: colors.surfaceMuted },
+            ]}
+          >
             <View
               style={[
                 styles.progressBarFill,
@@ -351,38 +395,46 @@ export default function Index() {
             />
           </View>
 
-          <View style={styles.macrosGrid}>
+          <View style={[styles.macrosGrid, { borderTopColor: colors.border }]}>
             <View>
-              <Text style={styles.macroLabel}>Karbo</Text>
-              <Text style={styles.macroValue}>
+              <Text style={[styles.macroLabel, { color: colors.textMuted }]}>
+                Karbo
+              </Text>
+              <Text style={[styles.macroValue, { color: colors.text }]}>
                 {summaryData.carbs.current}g{" "}
-                <Text style={styles.macroSub}>
+                <Text style={[styles.macroSub, { color: colors.textMuted }]}>
                   / {summaryData.carbs.target}g
                 </Text>
               </Text>
             </View>
             <View>
-              <Text style={styles.macroLabel}>Protein</Text>
-              <Text style={styles.macroValue}>
+              <Text style={[styles.macroLabel, { color: colors.textMuted }]}>
+                Protein
+              </Text>
+              <Text style={[styles.macroValue, { color: colors.text }]}>
                 {summaryData.protein.current}g{" "}
-                <Text style={styles.macroSub}>
+                <Text style={[styles.macroSub, { color: colors.textMuted }]}>
                   / {summaryData.protein.target}g
                 </Text>
               </Text>
             </View>
             <View>
-              <Text style={styles.macroLabel}>Lemak</Text>
-              <Text style={styles.macroValue}>
+              <Text style={[styles.macroLabel, { color: colors.textMuted }]}>
+                Lemak
+              </Text>
+              <Text style={[styles.macroValue, { color: colors.text }]}>
                 {summaryData.fat.current}g{" "}
-                <Text style={styles.macroSub}>/ {summaryData.fat.target}g</Text>
+                <Text style={[styles.macroSub, { color: colors.textMuted }]}>
+                  / {summaryData.fat.target}g
+                </Text>
               </Text>
             </View>
           </View>
 
           <Pressable
-            style={styles.primaryButton}
+            style={[styles.primaryButton, { backgroundColor: colors.primary }]}
             onPress={async () => {
-              await Haptics.selectionAsync();
+              await triggerHaptic("selection");
               router.push("/favorites");
             }}
           >
@@ -395,8 +447,10 @@ export default function Index() {
       {/* Section Menu Sehat */}
       <View style={styles.sectionHeader}>
         <View>
-          <Text style={styles.menuTitle}>Menu Sehat Hari Ini</Text>
-          <Text style={styles.greetingSubtitle}>
+          <Text style={[styles.menuTitle, { color: colors.text }]}>
+            Menu Sehat Hari Ini
+          </Text>
+          <Text style={[styles.greetingSubtitle, { color: colors.textMuted }]}>
             Pilihan nutrisi harian seimbang
           </Text>
         </View>
@@ -406,7 +460,7 @@ export default function Index() {
         {loading ? (
           <ActivityIndicator
             size="large"
-            color="#0e2d1f"
+            color={colors.primary}
             style={{ marginVertical: 20 }}
           />
         ) : errorMessage ? (
@@ -418,10 +472,22 @@ export default function Index() {
         )}
       </View>
 
-      <View style={styles.philosophyBanner}>
-        <Text style={styles.philosophyTag}>FILOSOFI FITMEAL</Text>
-        <Text style={styles.philosophyQuote}>“Diet Sehat & Tetap Lezat.”</Text>
-        <Text style={styles.philosophyDesc}>
+      <View
+        style={[
+          styles.philosophyBanner,
+          {
+            backgroundColor: colors.accentSoft,
+            borderColor: colors.accentBorder,
+          },
+        ]}
+      >
+        <Text style={[styles.philosophyTag, { color: colors.accent }]}>
+          FILOSOFI FITMEAL
+        </Text>
+        <Text style={[styles.philosophyQuote, { color: colors.text }]}>
+          “Diet Sehat & Tetap Lezat.”
+        </Text>
+        <Text style={[styles.philosophyDesc, { color: colors.textMuted }]}>
           Pola makan yang konsisten dan seimbang tanpa rasa terbebani.
         </Text>
       </View>

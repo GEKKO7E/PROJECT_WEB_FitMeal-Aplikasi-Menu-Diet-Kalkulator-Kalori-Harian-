@@ -5,6 +5,7 @@ import * as SplashScreen from "expo-splash-screen";
 import { useCallback, useEffect, useRef } from "react";
 import { ActivityIndicator, Platform, View } from "react-native";
 import { AuthProvider, useAuth } from "../context/AuthContext";
+import { SettingsProvider } from "../context/SettingsContext";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -138,6 +139,7 @@ function RouteGuardLayout() {
       <Stack.Screen name="catalog" options={{ title: "Katalog Makanan" }} />
       <Stack.Screen name="detail/[id]" options={{ title: "Detail Menu" }} />
       <Stack.Screen name="notifications" options={{ title: "Notifikasi" }} />
+      <Stack.Screen name="settings" options={{ title: "Pengaturan" }} />
     </Stack>
   );
 }
@@ -162,7 +164,9 @@ export default function RootLayout() {
 
   return (
     <AuthProvider>
-      <RouteGuardLayout />
+      <SettingsProvider>
+        <RouteGuardLayout />
+      </SettingsProvider>
     </AuthProvider>
   );
 }

@@ -1,6 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
 import * as Clipboard from "expo-clipboard";
-import * as Haptics from "expo-haptics";
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import {
@@ -13,6 +12,7 @@ import {
   Text,
   View,
 } from "react-native";
+import { useSettings } from "../context/SettingsContext";
 import {
   cancelActiveMealReminder,
   getActiveMealReminderId,
@@ -24,6 +24,7 @@ import {
 
 export default function NotificationsScreen() {
   const router = useRouter();
+  const { colors, triggerHaptic } = useSettings();
   const [expoPushToken, setExpoPushToken] = useState<string>("");
   const [loadingToken, setLoadingToken] = useState<boolean>(false);
   const [activeReminderId, setActiveReminderId] = useState<string | null>(() =>
@@ -50,15 +51,13 @@ export default function NotificationsScreen() {
   }, []);
 
   const handleGetToken = async () => {
-    await Haptics.selectionAsync();
+    await triggerHaptic("selection");
     setLoadingToken(true);
     try {
       const token = await registerForPushNotificationsAsync();
       if (token) {
         setExpoPushToken(token);
-        await Haptics.notificationAsync(
-          Haptics.NotificationFeedbackType.Success
-        );
+        await triggerHaptic("success");
         Alert.alert(
           "Token Berhasil Didapat",
           "Perangkat siap menerima push notification dari server FITMEAL."
@@ -78,12 +77,12 @@ export default function NotificationsScreen() {
   const handleCopyToken = async () => {
     if (!expoPushToken) return;
     await Clipboard.setStringAsync(expoPushToken);
-    await Haptics.selectionAsync();
+    await triggerHaptic("selection");
     Alert.alert("Tersalin", "ExponentPushToken berhasil disalin ke clipboard.");
   };
 
   const handleScheduleDemoReminder = async () => {
-    await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    await triggerHaptic("light");
     const id = await scheduleMealReminder(5);
     if (id) {
       await refreshScheduledStatus();
@@ -95,7 +94,7 @@ export default function NotificationsScreen() {
   };
 
   const handleScheduleDailyLunch = async () => {
-    await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    await triggerHaptic("light");
     const id = await scheduleDailyLunchReminder(12, 0);
     if (id) {
       await refreshScheduledStatus();
@@ -107,7 +106,7 @@ export default function NotificationsScreen() {
   };
 
   const handleCancelReminder = async () => {
-    await Haptics.selectionAsync();
+    await triggerHaptic("selection");
     const canceled = await cancelActiveMealReminder();
     await refreshScheduledStatus();
     if (canceled) {
@@ -124,7 +123,7 @@ export default function NotificationsScreen() {
   };
 
   const handleCheckScheduled = async () => {
-    await Haptics.selectionAsync();
+    await triggerHaptic("selection");
     const list = await getAllScheduledReminders();
     setScheduledCount(list.length);
     if (list.length === 0) {
@@ -139,44 +138,89 @@ export default function NotificationsScreen() {
   };
 
   return (
-    <View style={styles.container}>
-      <View style={styles.header}>
-        <Pressable style={styles.backButton} onPress={() => router.back()}>
-          <Ionicons name="arrow-back" size={20} color="#0e2d1f" />
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <View
+        style={[
+          styles.header,
+          { backgroundColor: colors.surface, borderBottomColor: colors.border },
+        ]}
+      >
+        <Pressable
+          style={[styles.backButton, { backgroundColor: colors.surfaceMuted }]}
+          onPress={() => router.back()}
+        >
+          <Ionicons name="arrow-back" size={20} color={colors.text} />
         </Pressable>
-        <Text style={styles.headerTitle}>Notifikasi FITMEAL</Text>
+        <Text style={[styles.headerTitle, { color: colors.text }]}>
+          Notifikasi FITMEAL
+        </Text>
         <View style={{ width: 36 }} />
       </View>
 
       <ScrollView contentContainerStyle={styles.content}>
-        <Text style={styles.subtitle}>
+        <Text style={[styles.subtitle, { color: colors.textMuted }]}>
           Kelola pengingat jadwal makan lokal serta token push notification
           perangkatmu.
         </Text>
 
         {/* Card Remote Push Token */}
-        <View style={styles.card}>
+        <View
+          style={[
+            styles.card,
+            { backgroundColor: colors.surface, borderColor: colors.border },
+          ]}
+        >
           <View style={styles.cardHeader}>
-            <Ionicons name="cloud-outline" size={20} color="#0e2d1f" />
-            <Text style={styles.cardTitle}>Remote Push Notification</Text>
+            <Ionicons name="cloud-outline" size={20} color={colors.text} />
+            <Text style={[styles.cardTitle, { color: colors.text }]}>
+              Remote Push Notification
+            </Text>
           </View>
-          <Text style={styles.cardLabel}>EXPONENT PUSH TOKEN</Text>
-          <View style={styles.tokenBox}>
-            <Text style={styles.tokenText} selectable>
+          <Text style={[styles.cardLabel, { color: colors.accent }]}>
+            EXPONENT PUSH TOKEN
+          </Text>
+          <View
+            style={[
+              styles.tokenBox,
+              {
+                backgroundColor: colors.surfaceMuted,
+                borderColor: colors.border,
+              },
+            ]}
+          >
+            <Text
+              style={[styles.tokenText, { color: colors.text }]}
+              selectable
+            >
               {expoPushToken ||
                 "Belum ada token. Tekan tombol di bawah untuk mengambil token perangkat."}
             </Text>
           </View>
 
           {expoPushToken ? (
-            <Pressable style={styles.secondaryBtn} onPress={handleCopyToken}>
-              <Ionicons name="copy-outline" size={16} color="#0e2d1f" />
-              <Text style={styles.secondaryBtnText}>Salin Token</Text>
+            <Pressable
+              style={[
+                styles.secondaryBtn,
+                {
+                  backgroundColor: colors.accentSoft,
+                  borderColor: colors.accentBorder,
+                },
+              ]}
+              onPress={handleCopyToken}
+            >
+              <Ionicons name="copy-outline" size={16} color={colors.text} />
+              <Text style={[styles.secondaryBtnText, { color: colors.text }]}>
+                Salin Token
+              </Text>
             </Pressable>
           ) : null}
 
           <Pressable
-            style={[styles.primaryBtn, loadingToken && styles.btnDisabled]}
+            style={[
+              styles.primaryBtn,
+              { backgroundColor: colors.primary },
+              loadingToken && styles.btnDisabled,
+            ]}
             onPress={handleGetToken}
             disabled={loadingToken}
           >
@@ -198,30 +242,47 @@ export default function NotificationsScreen() {
         </View>
 
         {/* Card Local & Scheduled Reminders */}
-        <View style={styles.card}>
+        <View
+          style={[
+            styles.card,
+            { backgroundColor: colors.surface, borderColor: colors.border },
+          ]}
+        >
           <View style={styles.cardHeader}>
-            <Ionicons name="alarm-outline" size={20} color="#0e2d1f" />
-            <Text style={styles.cardTitle}>Pengingat Jadwal Makan</Text>
+            <Ionicons name="alarm-outline" size={20} color={colors.text} />
+            <Text style={[styles.cardTitle, { color: colors.text }]}>
+              Pengingat Jadwal Makan
+            </Text>
           </View>
 
           <View style={styles.statusRow}>
-            <Text style={styles.statusLabel}>Status pengingat aktif:</Text>
+            <Text style={[styles.statusLabel, { color: colors.text }]}>
+              Status pengingat aktif:
+            </Text>
             <Text
               style={[
                 styles.statusBadge,
-                activeReminderId ? styles.statusActive : styles.statusIdle,
+                activeReminderId
+                  ? {
+                      backgroundColor: colors.successSoft,
+                      color: colors.success,
+                    }
+                  : {
+                      backgroundColor: colors.surfaceMuted,
+                      color: colors.textMuted,
+                    },
               ]}
             >
               {activeReminderId ? "Aktif" : "Tidak ada"}
             </Text>
           </View>
-          <Text style={styles.helperText}>
+          <Text style={[styles.helperText, { color: colors.textMuted }]}>
             Total jadwal tersimpan di sistem: {scheduledCount}. Mencatat makanan
             (+) di Beranda akan otomatis membatalkan pengingat makan aktif.
           </Text>
 
           <Pressable
-            style={styles.primaryBtn}
+            style={[styles.primaryBtn, { backgroundColor: colors.primary }]}
             onPress={handleScheduleDemoReminder}
           >
             <Ionicons name="timer-outline" size={18} color="#ffffff" />
@@ -231,23 +292,50 @@ export default function NotificationsScreen() {
           </Pressable>
 
           <Pressable
-            style={styles.secondaryBtn}
+            style={[
+              styles.secondaryBtn,
+              {
+                backgroundColor: colors.accentSoft,
+                borderColor: colors.accentBorder,
+              },
+            ]}
             onPress={handleScheduleDailyLunch}
           >
-            <Ionicons name="sunny-outline" size={18} color="#0e2d1f" />
-            <Text style={styles.secondaryBtnText}>
+            <Ionicons name="sunny-outline" size={18} color={colors.text} />
+            <Text style={[styles.secondaryBtnText, { color: colors.text }]}>
               Jadwalkan Makan Siang Harian (12:00)
             </Text>
           </Pressable>
 
-          <Pressable style={styles.dangerBtn} onPress={handleCancelReminder}>
-            <Ionicons name="close-circle-outline" size={18} color="#c0392b" />
-            <Text style={styles.dangerBtnText}>Batalkan Pengingat Aktif</Text>
+          <Pressable
+            style={[
+              styles.dangerBtn,
+              {
+                backgroundColor: colors.dangerSoft,
+                borderColor: colors.dangerBorder,
+              },
+            ]}
+            onPress={handleCancelReminder}
+          >
+            <Ionicons
+              name="close-circle-outline"
+              size={18}
+              color={colors.danger}
+            />
+            <Text style={[styles.dangerBtnText, { color: colors.danger }]}>
+              Batalkan Pengingat Aktif
+            </Text>
           </Pressable>
 
           <Pressable style={styles.ghostBtn} onPress={handleCheckScheduled}>
-            <Ionicons name="list-outline" size={16} color="#69736c" />
-            <Text style={styles.ghostBtnText}>Cek Jadwal Aktif di Sistem</Text>
+            <Ionicons
+              name="list-outline"
+              size={16}
+              color={colors.textMuted}
+            />
+            <Text style={[styles.ghostBtnText, { color: colors.textMuted }]}>
+              Cek Jadwal Aktif di Sistem
+            </Text>
           </Pressable>
         </View>
       </ScrollView>
