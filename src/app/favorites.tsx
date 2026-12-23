@@ -9,6 +9,7 @@ import {
   Text,
   View,
 } from "react-native";
+import { useSettings } from "../context/SettingsContext";
 import {
   getFavoriteMeals,
   toggleFavoriteService,
@@ -17,6 +18,7 @@ import { MealItem } from "../types";
 
 export default function FavoritesScreen() {
   const router = useRouter();
+  const { colors, triggerHaptic } = useSettings();
   const [favorites, setFavorites] = useState<MealItem[]>([]);
 
   useEffect(() => {
@@ -25,49 +27,87 @@ export default function FavoritesScreen() {
   }, []);
 
   const handleRemoveFavorite = async (meal: MealItem) => {
+    await triggerHaptic("selection");
     // PASSING OBJEK 'meal' UTUH (BUKAN meal.name)
     await toggleFavoriteService(meal, false);
     setFavorites((prev) => prev.filter((item) => item.id !== meal.id));
   };
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
       {/* Header Halaman Favorit */}
-      <View style={styles.header}>
-        <Pressable style={styles.backButton} onPress={() => router.back()}>
-          <Ionicons name="arrow-back" size={20} color="#0e2d1f" />
+      <View
+        style={[
+          styles.header,
+          {
+            backgroundColor: colors.background,
+            borderBottomColor: colors.border,
+          },
+        ]}
+      >
+        <Pressable
+          style={[
+            styles.backButton,
+            { backgroundColor: colors.surfaceMuted, borderColor: colors.border, borderWidth: 1 },
+          ]}
+          onPress={() => {
+            void triggerHaptic("selection");
+            router.back();
+          }}
+        >
+          <Ionicons name="arrow-back" size={20} color={colors.text} />
         </Pressable>
-        <Text style={styles.headerTitle}>Menu Favorit Saya</Text>
+        <Text style={[styles.headerTitle, { color: colors.text }]}>
+          Menu Favorit Saya
+        </Text>
         <View style={{ width: 36 }} />
       </View>
 
       <ScrollView contentContainerStyle={styles.content}>
-        <Text style={styles.subtitle}>
+        <Text style={[styles.subtitle, { color: colors.textMuted }]}>
           Daftar pilihan makanan sehat favorit yang siap kamu nikmati.
         </Text>
 
         {favorites.length === 0 ? (
           <View style={styles.emptyContainer}>
-            <Ionicons name="heart-dislike-outline" size={48} color="#69736c" />
-            <Text style={styles.emptyText}>
+            <Ionicons
+              name="heart-dislike-outline"
+              size={48}
+              color={colors.textMuted}
+            />
+            <Text style={[styles.emptyText, { color: colors.textMuted }]}>
               Belum ada menu favorit ditambahkan.
             </Text>
           </View>
         ) : (
           favorites.map((item) => (
-            <View key={item.id} style={styles.card}>
-              <Image source={{ uri: item.imageUrl }} style={styles.image} />
+            <View
+              key={item.id}
+              style={[
+                styles.card,
+                { backgroundColor: colors.surface, borderColor: colors.border },
+              ]}
+            >
+              <Image
+                source={{ uri: item.imageUrl }}
+                style={[styles.image, { backgroundColor: colors.surfaceMuted }]}
+              />
               <View style={styles.infoWrap}>
-                <Text style={styles.badge}>{item.category}</Text>
-                <Text style={styles.title} numberOfLines={1}>
+                <Text style={[styles.badge, { color: colors.accent }]}>
+                  {item.category}
+                </Text>
+                <Text
+                  style={[styles.title, { color: colors.text }]}
+                  numberOfLines={1}
+                >
                   {item.name}
                 </Text>
-                <Text style={styles.meta}>
+                <Text style={[styles.meta, { color: colors.textMuted }]}>
                   {item.protein}g protein • {item.calories} kkal
                 </Text>
               </View>
-              <Pressable onPress={() => handleRemoveFavorite(item)}>
-                <Ionicons name="trash-outline" size={20} color="#e74c3c" />
+              <Pressable onPress={() => handleRemoveFavorite(item)} hitSlop={8}>
+                <Ionicons name="trash-outline" size={20} color={colors.danger} />
               </Pressable>
             </View>
           ))

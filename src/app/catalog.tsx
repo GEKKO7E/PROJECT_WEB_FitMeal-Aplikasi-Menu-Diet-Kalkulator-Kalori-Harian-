@@ -8,6 +8,7 @@ import {
   Text,
   View,
 } from "react-native";
+import { useSettings } from "../context/SettingsContext";
 
 const catalogMenu = [
   {
@@ -34,27 +35,51 @@ const catalogMenu = [
 
 export default function CatalogScreen() {
   const router = useRouter();
+  const { colors, triggerHaptic } = useSettings();
 
   return (
-    <View style={styles.container}>
-      <View style={styles.header}>
-        <Pressable style={styles.backButton} onPress={() => router.back()}>
-          <Ionicons name="arrow-back" size={20} color="#0e2d1f" />
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <View
+        style={[
+          styles.header,
+          {
+            backgroundColor: colors.background,
+            borderBottomColor: colors.border,
+          },
+        ]}
+      >
+        <Pressable
+          style={[
+            styles.backButton,
+            { backgroundColor: colors.surfaceMuted, borderColor: colors.border, borderWidth: 1 },
+          ]}
+          onPress={() => {
+            void triggerHaptic("selection");
+            router.back();
+          }}
+        >
+          <Ionicons name="arrow-back" size={20} color={colors.text} />
         </Pressable>
-        <Text style={styles.headerTitle}>Katalog Makanan</Text>
+        <Text style={[styles.headerTitle, { color: colors.text }]}>
+          Katalog Makanan
+        </Text>
         <View style={{ width: 36 }} />
       </View>
 
       <ScrollView contentContainerStyle={styles.content}>
-        <Text style={styles.subtitle}>
+        <Text style={[styles.subtitle, { color: colors.textMuted }]}>
           Pilih menu yang ingin Anda tambah ke asupan hari ini.
         </Text>
 
         {catalogMenu.map((item) => (
           <Pressable
             key={item.id}
-            style={styles.card}
-            onPress={() =>
+            style={[
+              styles.card,
+              { backgroundColor: colors.surface, borderColor: colors.border },
+            ]}
+            onPress={() => {
+              void triggerHaptic("selection");
               router.push({
                 pathname: `/detail/${item.id}`,
                 params: {
@@ -66,25 +91,46 @@ export default function CatalogScreen() {
                   time: String(item.timeMinutes),
                   image: item.imageUrl,
                 },
-              } as any)
-            }
+              } as any);
+            }}
           >
-            <Image source={{ uri: item.imageUrl }} style={styles.image} />
+            <Image
+              source={{ uri: item.imageUrl }}
+              style={[styles.image, { backgroundColor: colors.surfaceMuted }]}
+            />
             <View style={styles.infoWrap}>
-              <Text style={styles.badge}>{item.category}</Text>
-              <Text style={styles.title} numberOfLines={1}>
+              <Text style={[styles.badge, { color: colors.accent }]}>
+                {item.category}
+              </Text>
+              <Text
+                style={[styles.title, { color: colors.text }]}
+                numberOfLines={1}
+              >
                 {item.name}
               </Text>
-              <Text style={styles.meta}>
+              <Text style={[styles.meta, { color: colors.textMuted }]}>
                 {item.protein}g protein • {item.timeMinutes} menit
               </Text>
 
               <View style={styles.footer}>
-                <Text style={styles.calories}>
-                  {item.calories} <Text style={styles.caloriesSub}>kkal</Text>
+                <Text style={[styles.calories, { color: colors.text }]}>
+                  {item.calories}{" "}
+                  <Text
+                    style={[styles.caloriesSub, { color: colors.textMuted }]}
+                  >
+                    kkal
+                  </Text>
                 </Text>
-                <View style={styles.addButton}>
-                  <Ionicons name="add" size={16} color="#0e2d1f" />
+                <View
+                  style={[
+                    styles.addButton,
+                    {
+                      backgroundColor: colors.surfaceMuted,
+                      borderColor: colors.border,
+                    },
+                  ]}
+                >
+                  <Ionicons name="add" size={16} color={colors.text} />
                 </View>
               </View>
             </View>
