@@ -1,6 +1,8 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import {
+  Alert,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -13,7 +15,7 @@ import { useSettings } from "../context/SettingsContext";
 
 export default function SettingsScreen() {
   const router = useRouter();
-  const { user } = useAuth();
+  const { user, signOut } = useAuth();
   const {
     darkMode,
     hapticsEnabled,
@@ -24,6 +26,12 @@ export default function SettingsScreen() {
     setNotificationsEnabled,
     triggerHaptic,
   } = useSettings();
+
+  const displayName =
+    user?.user_metadata?.full_name ||
+    user?.email?.split("@")[0] ||
+    "Pengguna FITMEAL";
+  const initial = displayName.trim().charAt(0).toUpperCase() || "F";
 
   const handleToggleDarkMode = (value: boolean) => {
     setDarkMode(value);
@@ -42,25 +50,62 @@ export default function SettingsScreen() {
     }
   };
 
+  const handleLogout = async () => {
+    await triggerHaptic("selection");
+
+    const doLogout = async () => {
+      try {
+        await signOut();
+        router.replace("/(auth)/login");
+      } catch (error: unknown) {
+        const message =
+          error instanceof Error ? error.message : "Terjadi kesalahan";
+        Alert.alert("Gagal Logout", message);
+      }
+    };
+
+    if (Platform.OS === "web") {
+      if (window.confirm("Apakah Anda yakin ingin keluar?")) {
+        await doLogout();
+      }
+      return;
+    }
+
+    Alert.alert("Konfirmasi Keluar", "Apakah Anda yakin ingin keluar?", [
+      { text: "Batal", style: "cancel" },
+      {
+        text: "Keluar",
+        style: "destructive",
+        onPress: doLogout,
+      },
+    ]);
+  };
+
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <View
         style={[
           styles.header,
           {
-            backgroundColor: colors.surface,
+            backgroundColor: colors.background,
             borderBottomColor: colors.border,
           },
         ]}
       >
         <Pressable
-          style={[styles.backButton, { backgroundColor: colors.surfaceMuted }]}
+          style={[
+            styles.backButton,
+            {
+              backgroundColor: colors.surfaceMuted,
+              borderColor: colors.border,
+            },
+          ]}
           onPress={() => {
             void triggerHaptic("selection");
             router.back();
           }}
         >
-          <Ionicons name="arrow-back" size={20} color={colors.text} />
+          <Ionicons name="arrow-back" size={18} color={colors.text} />
         </Pressable>
         <Text style={[styles.headerTitle, { color: colors.text }]}>
           Pengaturan
@@ -68,10 +113,52 @@ export default function SettingsScreen() {
         <View style={{ width: 36 }} />
       </View>
 
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+      >
         <Text style={[styles.subtitle, { color: colors.textMuted }]}>
           Atur tampilan, notifikasi, getaran, dan preferensi aplikasi FITMEAL.
         </Text>
+
+        {/* Kartu Profil */}
+        <View
+          style={[
+            styles.profileCard,
+            { backgroundColor: colors.surface, borderColor: colors.border },
+          ]}
+        >
+          <View style={[styles.avatar, { backgroundColor: colors.primary }]}>
+            <Text style={styles.avatarText}>{initial}</Text>
+          </View>
+          <View style={styles.rowText}>
+            <Text
+              style={[styles.profileName, { color: colors.text }]}
+              numberOfLines={1}
+            >
+              {displayName}
+            </Text>
+            <Text
+              style={[styles.profileEmail, { color: colors.textMuted }]}
+              numberOfLines={1}
+            >
+              {user?.email || "Versi aplikasi 1.0.0"}
+            </Text>
+          </View>
+          <View
+            style={[
+              styles.targetBadge,
+              {
+                backgroundColor: colors.accentSoft,
+                borderColor: colors.accentBorder,
+              },
+            ]}
+          >
+            <Text style={[styles.targetBadgeText, { color: colors.accent }]}>
+              2.100 kkal
+            </Text>
+          </View>
+        </View>
 
         {/* Bagian Tampilan */}
         <Text style={[styles.sectionLabel, { color: colors.accent }]}>
@@ -91,7 +178,7 @@ export default function SettingsScreen() {
               ]}
             >
               <Ionicons
-                name={darkMode ? "moon" : "sunny-outline"}
+                name={darkMode ? "moon-outline" : "sunny-outline"}
                 size={20}
                 color={colors.text}
               />
@@ -202,11 +289,7 @@ export default function SettingsScreen() {
                 { backgroundColor: colors.surfaceMuted },
               ]}
             >
-              <Ionicons
-                name="alarm-outline"
-                size={20}
-                color={colors.text}
-              />
+              <Ionicons name="alarm-outline" size={20} color={colors.text} />
             </View>
             <View style={styles.rowText}>
               <Text style={[styles.rowTitle, { color: colors.text }]}>
@@ -224,39 +307,22 @@ export default function SettingsScreen() {
           </Pressable>
         </View>
 
-        {/* Bagian Info */}
-        <Text style={[styles.sectionLabel, { color: colors.accent }]}>
-          AKUN & APLIKASI
-        </Text>
-        <View
+        {/* Tombol Keluar dari Akun */}
+        <Pressable
           style={[
-            styles.card,
-            { backgroundColor: colors.surface, borderColor: colors.border },
+            styles.logoutBtn,
+            {
+              backgroundColor: colors.surface,
+              borderColor: colors.border,
+            },
           ]}
+          onPress={handleLogout}
         >
-          <View style={styles.row}>
-            <View
-              style={[
-                styles.iconWrap,
-                { backgroundColor: colors.surfaceMuted },
-              ]}
-            >
-              <Ionicons
-                name="person-outline"
-                size={20}
-                color={colors.text}
-              />
-            </View>
-            <View style={styles.rowText}>
-              <Text style={[styles.rowTitle, { color: colors.text }]}>
-                {user?.user_metadata?.full_name || "Pengguna FITMEAL"}
-              </Text>
-              <Text style={[styles.rowDesc, { color: colors.textMuted }]}>
-                {user?.email || "Versi aplikasi 1.0.0"}
-              </Text>
-            </View>
-          </View>
-        </View>
+          <Ionicons name="log-out-outline" size={18} color={colors.accent} />
+          <Text style={[styles.logoutBtnText, { color: colors.accent }]}>
+            Keluar dari Akun
+          </Text>
+        </Pressable>
       </ScrollView>
     </View>
   );
@@ -266,7 +332,7 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   header: {
     paddingTop: 50,
-    paddingBottom: 15,
+    paddingBottom: 14,
     paddingHorizontal: 24,
     borderBottomWidth: 1,
     flexDirection: "row",
@@ -277,6 +343,7 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
+    borderWidth: 1,
     justifyContent: "center",
     alignItems: "center",
   },
@@ -296,29 +363,72 @@ const styles = StyleSheet.create({
     lineHeight: 19,
     marginBottom: 4,
   },
+  profileCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    borderRadius: 18,
+    borderWidth: 1,
+    padding: 16,
+    marginBottom: 4,
+  },
+  avatar: {
+    width: 46,
+    height: 46,
+    borderRadius: 23,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  avatarText: {
+    fontFamily: "Roboto",
+    fontSize: 18,
+    fontWeight: "bold",
+    color: "#ffffff",
+  },
+  profileName: {
+    fontFamily: "Roboto",
+    fontSize: 15,
+    fontWeight: "bold",
+  },
+  profileEmail: {
+    fontFamily: "Roboto",
+    fontSize: 12,
+    marginTop: 2,
+  },
+  targetBadge: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  targetBadgeText: {
+    fontFamily: "Roboto",
+    fontSize: 11,
+    fontWeight: "700",
+  },
   sectionLabel: {
     fontFamily: "Roboto",
     fontSize: 10,
     fontWeight: "700",
     letterSpacing: 1.2,
-    marginTop: 6,
+    marginTop: 8,
     marginLeft: 4,
   },
   card: {
     borderRadius: 18,
     paddingHorizontal: 16,
-    paddingVertical: 6,
+    paddingVertical: 4,
     borderWidth: 1,
   },
   row: {
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
-    paddingVertical: 12,
+    paddingVertical: 14,
   },
   iconWrap: {
-    width: 38,
-    height: 38,
+    width: 40,
+    height: 40,
     borderRadius: 12,
     justifyContent: "center",
     alignItems: "center",
@@ -335,8 +445,24 @@ const styles = StyleSheet.create({
     fontFamily: "Roboto",
     fontSize: 12,
     marginTop: 2,
+    lineHeight: 16,
   },
   divider: {
     height: 1,
+  },
+  logoutBtn: {
+    marginTop: 18,
+    borderRadius: 14,
+    borderWidth: 1,
+    paddingVertical: 14,
+    flexDirection: "row",
+    justifyContent: "center",
+    alignItems: "center",
+    gap: 8,
+  },
+  logoutBtnText: {
+    fontFamily: "Roboto",
+    fontSize: 14,
+    fontWeight: "600",
   },
 });

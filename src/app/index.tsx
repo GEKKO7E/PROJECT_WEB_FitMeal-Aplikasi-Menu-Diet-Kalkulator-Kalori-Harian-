@@ -6,9 +6,9 @@ import {
   Alert,
   DimensionValue,
   Image,
-  Platform,
   Pressable,
   ScrollView,
+  StyleSheet,
   Text,
   View,
 } from "react-native";
@@ -20,7 +20,6 @@ import {
 } from "../lib/notificationService";
 import {
   fetchMealsFromApi,
-  simulateAsyncOperation,
   toggleFavoriteService,
 } from "../services/mealService";
 import { styles } from "../styles";
@@ -36,44 +35,17 @@ const initialSummary: CalorieSummary = {
 
 export default function Index() {
   const router = useRouter();
-  const { user, signOut } = useAuth();
+  const { user } = useAuth();
   const { colors, notificationsEnabled, triggerHaptic } = useSettings();
   const userName: string =
     user?.user_metadata?.full_name ||
     user?.email?.split("@")[0] ||
     "Danishwara";
 
-  const handleLogout = async () => {
-    const doLogout = async () => {
-      try {
-        await signOut();
-        router.replace("/(auth)/login");
-      } catch (error: any) {
-        Alert.alert("Gagal Logout", error.message || "Terjadi kesalahan");
-      }
-    };
-
-    if (Platform.OS === "web") {
-      const confirmed = window.confirm("Apakah Anda yakin ingin keluar?");
-      if (confirmed) {
-        await doLogout();
-      }
-      return;
-    }
-
-    Alert.alert("Konfirmasi Keluar", "Apakah Anda yakin ingin keluar?", [
-      { text: "Batal", style: "cancel" },
-      {
-        text: "Keluar",
-        style: "destructive",
-        onPress: doLogout,
-      },
-    ]);
-  };
-
   const [summaryData, setSummaryData] =
     useState<CalorieSummary>(initialSummary);
   const [menuList, setMenuList] = useState<MealItem[]>([]);
+  const [selectedCategory, setSelectedCategory] = useState<string>("SEMUA");
   const [loading, setLoading] = useState<boolean>(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -112,18 +84,24 @@ export default function Index() {
     }
   };
 
-  const handleTestPromiseDemo = async () => {
-    await triggerHaptic("medium");
-    simulateAsyncOperation(true)
-      .then(async (resultMessage) => {
-        await triggerHaptic("success");
-        Alert.alert("Promise Success (.then)", resultMessage);
-      })
-      .catch(async (errMessage) => {
-        await triggerHaptic("error");
-        Alert.alert("Promise Reject (.catch)", errMessage);
-      });
+  const availableCategories = [
+    "SEMUA",
+    ...Array.from(
+      new Set(menuList.map((meal) => meal.category.toUpperCase()))
+    ),
+  ];
+
+  const formatCategoryLabel = (cat: string) => {
+    if (cat === "SEMUA") return "Semua";
+    return cat.charAt(0).toUpperCase() + cat.slice(1).toLowerCase();
   };
+
+  const filteredMenuList =
+    selectedCategory === "SEMUA"
+      ? menuList
+      : menuList.filter(
+          (meal) => meal.category.toUpperCase() === selectedCategory
+        );
 
   const remainingCalories: number = summaryData.target - summaryData.consumed;
   const isOverLimit: boolean = summaryData.consumed > summaryData.target;
@@ -176,6 +154,7 @@ export default function Index() {
         key={item.id}
         style={[
           styles.foodCard,
+          localStyles.foodCardFresh,
           { backgroundColor: colors.surface, borderColor: colors.border },
         ]}
         onPress={() =>
@@ -193,12 +172,18 @@ export default function Index() {
           } as any)
         }
       >
-        <Image source={{ uri: item.imageUrl }} style={styles.foodImage} />
+        <Image source={{ uri: item.imageUrl }} style={localStyles.foodImage} />
         <View style={styles.foodInfo}>
           <View
-            style={{ flexDirection: "row", justifyContent: "space-between" }}
+            style={{
+              flexDirection: "row",
+              justifyContent: "space-between",
+              alignItems: "center",
+            }}
           >
-            <Text style={styles.categoryBadge}>{item.category}</Text>
+            <Text style={[styles.categoryBadge, { color: colors.accent }]}>
+              {item.category}
+            </Text>
 
             <Pressable
               onPress={(e) => {
@@ -210,14 +195,14 @@ export default function Index() {
               <Ionicons
                 name={item.isFavorite ? "heart" : "heart-outline"}
                 size={18}
-                color={item.isFavorite ? "#e74c3c" : "#69736c"}
+                color={item.isFavorite ? "#e74c3c" : colors.textMuted}
               />
             </Pressable>
           </View>
 
           <Text
-            style={[styles.foodTitle, { color: colors.text }]}
-            numberOfLines={1}
+            style={[localStyles.foodTitle, { color: colors.text }]}
+            numberOfLines={2}
           >
             {item.name}
           </Text>
@@ -234,7 +219,13 @@ export default function Index() {
             </Text>
 
             <Pressable
-              style={[styles.addButton, { borderColor: colors.border }]}
+              style={[
+                localStyles.addButton,
+                {
+                  backgroundColor: colors.surfaceMuted,
+                  borderColor: colors.border,
+                },
+              ]}
               onPress={(e) => {
                 e.stopPropagation();
                 handleAddMealToLog(item);
@@ -266,52 +257,64 @@ export default function Index() {
         style={[
           styles.header,
           {
-            backgroundColor: colors.surface,
+            backgroundColor: colors.background,
             borderBottomColor: colors.border,
           },
         ]}
       >
         <View style={styles.brandContainer}>
-          <Ionicons name="leaf-outline" size={20} color={colors.text} />
+          <View
+            style={[
+              localStyles.brandBadge,
+              {
+                backgroundColor: colors.successSoft,
+                borderColor: colors.border,
+              },
+            ]}
+          >
+            <Ionicons name="leaf-outline" size={16} color={colors.success} />
+          </View>
           <Text style={[styles.brandTitle, { color: colors.text }]}>
             FITMEAL
           </Text>
         </View>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-          {/* Tombol Pengaturan (Notifikasi, Dark Mode, Getaran) */}
-          <Pressable
-            style={[styles.iconButton, { backgroundColor: colors.surfaceMuted }]}
-            onPress={async () => {
-              await triggerHaptic("selection");
-              router.push("/settings");
-            }}
-            accessibilityLabel="Pengaturan FITMEAL"
-          >
-            <Ionicons name="settings-outline" size={20} color={colors.text} />
-          </Pressable>
-
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
           {/* Tombol Buka Kamera Food Snap (Modul 5) */}
           <Pressable
-            style={[styles.iconButton, { backgroundColor: colors.successSoft }]}
+            style={[
+              styles.iconButton,
+              {
+                backgroundColor: colors.surfaceMuted,
+                borderWidth: 1,
+                borderColor: colors.border,
+              },
+            ]}
             onPress={async () => {
               await triggerHaptic("selection");
               router.push("/camera");
             }}
             accessibilityLabel="Food Snap Kamera"
           >
-            <Ionicons name="camera-outline" size={20} color={colors.success} />
+            <Ionicons name="camera-outline" size={18} color={colors.text} />
           </Pressable>
 
-          <Pressable style={styles.iconButton} onPress={handleTestPromiseDemo}>
-            <Ionicons name="flash-outline" size={20} color={colors.accent} />
-          </Pressable>
-
+          {/* Tombol Pengaturan (Notifikasi, Dark Mode, Getaran, Logout) */}
           <Pressable
-            style={[styles.iconButton, { backgroundColor: colors.dangerSoft }]}
-            onPress={handleLogout}
-            accessibilityLabel="Keluar"
+            style={[
+              styles.iconButton,
+              {
+                backgroundColor: colors.surfaceMuted,
+                borderWidth: 1,
+                borderColor: colors.border,
+              },
+            ]}
+            onPress={async () => {
+              await triggerHaptic("selection");
+              router.push("/settings");
+            }}
+            accessibilityLabel="Pengaturan FITMEAL"
           >
-            <Ionicons name="log-out-outline" size={20} color={colors.danger} />
+            <Ionicons name="settings-outline" size={18} color={colors.text} />
           </Pressable>
         </View>
       </View>
@@ -406,8 +409,16 @@ export default function Index() {
             />
           </View>
 
-          <View style={[styles.macrosGrid, { borderTopColor: colors.border }]}>
-            <View>
+          <View style={localStyles.macroCardsRow}>
+            <View
+              style={[
+                localStyles.macroCard,
+                {
+                  backgroundColor: colors.surfaceMuted,
+                  borderColor: colors.border,
+                },
+              ]}
+            >
               <Text style={[styles.macroLabel, { color: colors.textMuted }]}>
                 Karbo
               </Text>
@@ -418,7 +429,15 @@ export default function Index() {
                 </Text>
               </Text>
             </View>
-            <View>
+            <View
+              style={[
+                localStyles.macroCard,
+                {
+                  backgroundColor: colors.surfaceMuted,
+                  borderColor: colors.border,
+                },
+              ]}
+            >
               <Text style={[styles.macroLabel, { color: colors.textMuted }]}>
                 Protein
               </Text>
@@ -429,7 +448,15 @@ export default function Index() {
                 </Text>
               </Text>
             </View>
-            <View>
+            <View
+              style={[
+                localStyles.macroCard,
+                {
+                  backgroundColor: colors.surfaceMuted,
+                  borderColor: colors.border,
+                },
+              ]}
+            >
               <Text style={[styles.macroLabel, { color: colors.textMuted }]}>
                 Lemak
               </Text>
@@ -467,6 +494,46 @@ export default function Index() {
         </View>
       </View>
 
+      {/* Filter Chips Kategori */}
+      {!loading && !errorMessage && availableCategories.length > 1 ? (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={localStyles.filterRow}
+        >
+          {availableCategories.map((category) => {
+            const active = selectedCategory === category;
+            return (
+              <Pressable
+                key={category}
+                style={[
+                  localStyles.filterChip,
+                  {
+                    backgroundColor: active
+                      ? colors.primary
+                      : colors.surfaceMuted,
+                    borderColor: active ? colors.primary : colors.border,
+                  },
+                ]}
+                onPress={() => {
+                  void triggerHaptic("selection");
+                  setSelectedCategory(category);
+                }}
+              >
+                <Text
+                  style={[
+                    localStyles.filterChipText,
+                    { color: active ? "#ffffff" : colors.textMuted },
+                  ]}
+                >
+                  {formatCategoryLabel(category)}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      ) : null}
+
       <View style={styles.foodList}>
         {loading ? (
           <ActivityIndicator
@@ -479,7 +546,7 @@ export default function Index() {
             {errorMessage}
           </Text>
         ) : (
-          menuList.map((item) => renderMealCard(item))
+          filteredMenuList.map((item) => renderMealCard(item))
         )}
       </View>
 
@@ -505,3 +572,70 @@ export default function Index() {
     </ScrollView>
   );
 }
+
+const localStyles = StyleSheet.create({
+  brandBadge: {
+    width: 30,
+    height: 30,
+    borderRadius: 10,
+    borderWidth: 1,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  macroCardsRow: {
+    flexDirection: "row",
+    gap: 8,
+    marginTop: 4,
+  },
+  macroCard: {
+    flex: 1,
+    borderRadius: 12,
+    borderWidth: 1,
+    paddingVertical: 10,
+    paddingHorizontal: 10,
+    gap: 2,
+  },
+  filterRow: {
+    paddingHorizontal: 24,
+    paddingTop: 6,
+    paddingBottom: 14,
+    gap: 8,
+  },
+  filterChip: {
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  filterChipText: {
+    fontFamily: "Roboto",
+    fontSize: 12,
+    fontWeight: "600",
+  },
+  foodCardFresh: {
+    padding: 12,
+    borderRadius: 18,
+    alignItems: "flex-start",
+  },
+  foodImage: {
+    width: 82,
+    height: 82,
+    borderRadius: 14,
+    backgroundColor: "#222c28",
+  },
+  foodTitle: {
+    fontFamily: "Roboto",
+    fontSize: 15,
+    fontWeight: "bold",
+    lineHeight: 20,
+    marginTop: 2,
+  },
+  addButton: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    borderWidth: 1,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+});
