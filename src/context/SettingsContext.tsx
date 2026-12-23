@@ -14,6 +14,7 @@ const STORAGE_KEYS = {
   darkMode: "fitmeal_dark_mode",
   hapticsEnabled: "fitmeal_haptics_enabled",
   notificationsEnabled: "fitmeal_notifications_enabled",
+  onboardingDone: "fitmeal_onboarding_done",
 } as const;
 
 export interface ThemeColors {
@@ -79,10 +80,13 @@ interface SettingsContextType {
   darkMode: boolean;
   hapticsEnabled: boolean;
   notificationsEnabled: boolean;
+  hasSeenOnboarding: boolean;
+  onboardingLoaded: boolean;
   colors: ThemeColors;
   setDarkMode: (value: boolean) => void;
   setHapticsEnabled: (value: boolean) => void;
   setNotificationsEnabled: (value: boolean) => void;
+  completeOnboarding: () => void;
   triggerHaptic: (kind?: HapticKind) => Promise<void>;
 }
 
@@ -90,10 +94,13 @@ const SettingsContext = createContext<SettingsContextType>({
   darkMode: false,
   hapticsEnabled: true,
   notificationsEnabled: true,
+  hasSeenOnboarding: false,
+  onboardingLoaded: false,
   colors: lightColors,
   setDarkMode: () => {},
   setHapticsEnabled: () => {},
   setNotificationsEnabled: () => {},
+  completeOnboarding: () => {},
   triggerHaptic: async () => {},
 });
 
@@ -127,6 +134,8 @@ export const SettingsProvider = ({ children }: { children: React.ReactNode }) =>
   const [darkMode, setDarkModeState] = useState<boolean>(false);
   const [hapticsEnabled, setHapticsEnabledState] = useState<boolean>(true);
   const [notificationsEnabled, setNotificationsEnabledState] = useState<boolean>(true);
+  const [hasSeenOnboarding, setHasSeenOnboarding] = useState<boolean>(false);
+  const [onboardingLoaded, setOnboardingLoaded] = useState<boolean>(false);
 
   useEffect(() => {
     let mounted = true;
@@ -134,11 +143,14 @@ export const SettingsProvider = ({ children }: { children: React.ReactNode }) =>
       readSetting(STORAGE_KEYS.darkMode),
       readSetting(STORAGE_KEYS.hapticsEnabled),
       readSetting(STORAGE_KEYS.notificationsEnabled),
-    ]).then(([savedDark, savedHaptics, savedNotif]) => {
+      readSetting(STORAGE_KEYS.onboardingDone),
+    ]).then(([savedDark, savedHaptics, savedNotif, savedOnboarding]) => {
       if (!mounted) return;
       if (savedDark !== null) setDarkModeState(savedDark === "true");
       if (savedHaptics !== null) setHapticsEnabledState(savedHaptics === "true");
       if (savedNotif !== null) setNotificationsEnabledState(savedNotif === "true");
+      setHasSeenOnboarding(savedOnboarding === "true");
+      setOnboardingLoaded(true);
     });
 
     return () => {
@@ -159,6 +171,11 @@ export const SettingsProvider = ({ children }: { children: React.ReactNode }) =>
   const setNotificationsEnabled = useCallback((value: boolean) => {
     setNotificationsEnabledState(value);
     void writeSetting(STORAGE_KEYS.notificationsEnabled, value);
+  }, []);
+
+  const completeOnboarding = useCallback(() => {
+    setHasSeenOnboarding(true);
+    void writeSetting(STORAGE_KEYS.onboardingDone, true);
   }, []);
 
   const triggerHaptic = useCallback(
@@ -203,20 +220,26 @@ export const SettingsProvider = ({ children }: { children: React.ReactNode }) =>
       darkMode,
       hapticsEnabled,
       notificationsEnabled,
+      hasSeenOnboarding,
+      onboardingLoaded,
       colors,
       setDarkMode,
       setHapticsEnabled,
       setNotificationsEnabled,
+      completeOnboarding,
       triggerHaptic,
     }),
     [
       darkMode,
       hapticsEnabled,
       notificationsEnabled,
+      hasSeenOnboarding,
+      onboardingLoaded,
       colors,
       setDarkMode,
       setHapticsEnabled,
       setNotificationsEnabled,
+      completeOnboarding,
       triggerHaptic,
     ]
   );

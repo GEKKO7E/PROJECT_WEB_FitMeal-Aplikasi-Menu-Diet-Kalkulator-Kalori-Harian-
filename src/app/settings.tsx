@@ -305,6 +305,44 @@ export default function SettingsScreen() {
               color={colors.textMuted}
             />
           </Pressable>
+
+          <View
+            style={[styles.divider, { backgroundColor: colors.border }]}
+          />
+
+          <Pressable
+            style={styles.row}
+            onPress={() => {
+              void triggerHaptic("selection");
+              router.push("/onboarding");
+            }}
+          >
+            <View
+              style={[
+                styles.iconWrap,
+                { backgroundColor: colors.accentSoft },
+              ]}
+            >
+              <Ionicons
+                name="help-circle-outline"
+                size={20}
+                color={colors.accent}
+              />
+            </View>
+            <View style={styles.rowText}>
+              <Text style={[styles.rowTitle, { color: colors.text }]}>
+                Panduan Penggunaan Aplikasi
+              </Text>
+              <Text style={[styles.rowDesc, { color: colors.textMuted }]}>
+                Lihat kembali tutorial fitur FITMEAL
+              </Text>
+            </View>
+            <Ionicons
+              name="chevron-forward"
+              size={20}
+              color={colors.textMuted}
+            />
+          </Pressable>
         </View>
 
         {/* Tombol Keluar dari Akun */}

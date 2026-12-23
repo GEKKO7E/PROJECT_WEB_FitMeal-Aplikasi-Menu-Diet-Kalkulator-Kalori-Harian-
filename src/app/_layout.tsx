@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef } from "react";
 import { ActivityIndicator, Platform, View } from "react-native";
 import { AuthProvider, useAuth } from "../context/AuthContext";
 import { MealLogProvider } from "../context/MealLogContext";
-import { SettingsProvider } from "../context/SettingsContext";
+import { SettingsProvider, useSettings } from "../context/SettingsContext";
 import { syncPushTokenForUser } from "../lib/notificationService";
 
 SplashScreen.preventAutoHideAsync();
@@ -25,6 +25,7 @@ if (Platform.OS !== "web") {
 
 function RouteGuardLayout() {
   const { session, isLoading } = useAuth();
+  const { hasSeenOnboarding, onboardingLoaded } = useSettings();
   const segments = useSegments();
   const router = useRouter();
   const notificationListener = useRef<Notifications.EventSubscription | null>(
@@ -69,22 +70,27 @@ function RouteGuardLayout() {
   );
 
   useEffect(() => {
-    if (isLoading) return; // Jangan redirect saat masih memuat status sesi
+    if (isLoading || !onboardingLoaded) return; // Jangan redirect saat masih memuat status sesi / onboarding
 
-    // Cek apakah user sedang berada di halaman login/auth (baik di web maupun mobile)
+    // Cek apakah user sedang berada di halaman login/auth atau onboarding
     const inAuthGroup = segments.some(
       (segment) => segment === "(auth)" || segment === "login"
     );
+    const inOnboarding = segments.some((segment) => segment === "onboarding");
 
     // 1. Belum login tapi mencoba membuka halaman aplikasi utama
     if (!session && !inAuthGroup) {
       router.replace("/(auth)/login");
     }
-    // 2. Sudah login tapi masih di halaman login/register
-    else if (session && inAuthGroup) {
+    // 2. Sudah login tetapi belum pernah melihat tutorial pengguna baru
+    else if (session && !hasSeenOnboarding && !inOnboarding) {
+      router.replace("/onboarding");
+    }
+    // 3. Sudah login & sudah pernah onboarding tapi masih di halaman login/register
+    else if (session && hasSeenOnboarding && inAuthGroup) {
       router.replace("/");
     }
-  }, [session, segments, isLoading, router]);
+  }, [session, segments, isLoading, onboardingLoaded, hasSeenOnboarding, router]);
 
   // Eksekusi navigasi tertunda dari notifikasi setelah user selesai login / sesi siap
   useEffect(() => {
@@ -158,6 +164,7 @@ function RouteGuardLayout() {
       <Stack.Screen name="detail/[id]" options={{ title: "Detail Menu" }} />
       <Stack.Screen name="notifications" options={{ title: "Notifikasi" }} />
       <Stack.Screen name="settings" options={{ title: "Pengaturan" }} />
+      <Stack.Screen name="onboarding" options={{ title: "Panduan FITMEAL" }} />
     </Stack>
   );
 }
