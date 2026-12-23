@@ -13,6 +13,7 @@ import {
   View,
 } from "react-native";
 import { useAuth } from "../context/AuthContext";
+import { useMealLog } from "../context/MealLogContext";
 import { useSettings } from "../context/SettingsContext";
 import {
   cancelActiveMealReminder,
@@ -23,27 +24,19 @@ import {
   toggleFavoriteService,
 } from "../services/mealService";
 import { styles } from "../styles";
-import { CalorieSummary, MealItem } from "../types";
-
-const initialSummary: CalorieSummary = {
-  consumed: 0,
-  target: 2100,
-  carbs: { current: 0, target: 250 },
-  protein: { current: 0, target: 120 },
-  fat: { current: 0, target: 60 },
-};
+import { MealItem } from "../types";
 
 export default function Index() {
   const router = useRouter();
   const { user } = useAuth();
+  const { entries: loggedMeals, totals: summaryData, addMealEntry, removeMealEntry } =
+    useMealLog();
   const { colors, notificationsEnabled, triggerHaptic } = useSettings();
   const userName: string =
     user?.user_metadata?.full_name ||
     user?.email?.split("@")[0] ||
     "Danishwara";
 
-  const [summaryData, setSummaryData] =
-    useState<CalorieSummary>(initialSummary);
   const [menuList, setMenuList] = useState<MealItem[]>([]);
   const [selectedCategory, setSelectedCategory] = useState<string>("SEMUA");
   const [loading, setLoading] = useState<boolean>(true);
@@ -113,23 +106,22 @@ export default function Index() {
 
   // HANDLER TAMBAH MEAL + HAPTIC FEEDBACK + PERINGATAN KALORI BERLEBIH
   const handleAddMealToLog = async (item: MealItem) => {
-    const newConsumed = summaryData.consumed + item.calories;
-
-    setSummaryData((prev) => ({
-      ...prev,
-      consumed: newConsumed,
-      carbs: { ...prev.carbs, current: prev.carbs.current + (item.carbs ?? 0) },
-      protein: { ...prev.protein, current: prev.protein.current + (item.protein ?? 0) },
-      fat: { ...prev.fat, current: prev.fat.current + (item.fat ?? 0) },
-    }));
+    const { excess } = addMealEntry({
+      name: item.name,
+      calories: item.calories,
+      carbs: item.carbs ?? 0,
+      protein: item.protein ?? 0,
+      fat: item.fat ?? 0,
+      imageUri: item.imageUrl,
+      source: "menu",
+    });
 
     // Batalkan otomatis pengingat makan aktif karena user sudah mencatat makanan
     void cancelActiveMealReminder();
 
-    if (newConsumed > summaryData.target) {
+    if (excess > 0) {
       // Getaran peringatan jika kalori melebihi target
       await triggerHaptic("warning");
-      const excess = newConsumed - summaryData.target;
       if (notificationsEnabled) {
         void sendOverCalorieNotification(excess);
       }
@@ -482,6 +474,91 @@ export default function Index() {
         </View>
       </View>
 
+      {/* Jurnal Hari Ini (tampil saat ada catatan makanan / Food Snap) */}
+      {loggedMeals.length > 0 ? (
+        <>
+          <View style={styles.sectionHeader}>
+            <View>
+              <Text style={[styles.menuTitle, { color: colors.text }]}>
+                Jurnal Hari Ini
+              </Text>
+              <Text
+                style={[styles.greetingSubtitle, { color: colors.textMuted }]}
+              >
+                {loggedMeals.length} makanan tercatat
+              </Text>
+            </View>
+          </View>
+          <View style={styles.foodList}>
+            {loggedMeals.map((entry) => (
+              <View
+                key={entry.id}
+                style={[
+                  localStyles.journalCard,
+                  {
+                    backgroundColor: colors.surface,
+                    borderColor: colors.border,
+                  },
+                ]}
+              >
+                {entry.imageUri ? (
+                  <Image
+                    source={{ uri: entry.imageUri }}
+                    style={localStyles.journalThumb}
+                  />
+                ) : (
+                  <View
+                    style={[
+                      localStyles.journalThumb,
+                      localStyles.journalPlaceholder,
+                      { backgroundColor: colors.surfaceMuted },
+                    ]}
+                  >
+                    <Ionicons
+                      name="restaurant-outline"
+                      size={20}
+                      color={colors.textMuted}
+                    />
+                  </View>
+                )}
+                <View style={{ flex: 1 }}>
+                  <Text
+                    style={[styles.categoryBadge, { color: colors.accent }]}
+                  >
+                    {entry.source === "camera" ? "FOOD SNAP" : "MENU"} •{" "}
+                    {entry.loggedAt}
+                  </Text>
+                  <Text
+                    style={[localStyles.journalTitle, { color: colors.text }]}
+                    numberOfLines={1}
+                  >
+                    {entry.name}
+                  </Text>
+                  <Text
+                    style={[styles.foodSubtitle, { color: colors.textMuted }]}
+                  >
+                    {entry.calories} kkal • {entry.protein}g protein
+                  </Text>
+                </View>
+                <Pressable
+                  onPress={() => {
+                    void triggerHaptic("selection");
+                    removeMealEntry(entry.id);
+                  }}
+                  hitSlop={8}
+                >
+                  <Ionicons
+                    name="trash-outline"
+                    size={18}
+                    color={colors.danger}
+                  />
+                </Pressable>
+              </View>
+            ))}
+          </View>
+        </>
+      ) : null}
+
       {/* Section Menu Sehat */}
       <View style={styles.sectionHeader}>
         <View>
@@ -637,5 +714,27 @@ const localStyles = StyleSheet.create({
     borderWidth: 1,
     justifyContent: "center",
     alignItems: "center",
+  },
+  journalCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    padding: 10,
+    borderRadius: 16,
+    borderWidth: 1,
+  },
+  journalThumb: {
+    width: 52,
+    height: 52,
+    borderRadius: 12,
+  },
+  journalPlaceholder: {
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  journalTitle: {
+    fontFamily: "Roboto",
+    fontSize: 14,
+    fontWeight: "bold",
   },
 });

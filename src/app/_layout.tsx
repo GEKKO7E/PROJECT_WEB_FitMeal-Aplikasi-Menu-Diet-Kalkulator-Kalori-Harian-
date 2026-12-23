@@ -5,6 +5,7 @@ import * as SplashScreen from "expo-splash-screen";
 import { useCallback, useEffect, useRef } from "react";
 import { ActivityIndicator, Platform, View } from "react-native";
 import { AuthProvider, useAuth } from "../context/AuthContext";
+import { MealLogProvider } from "../context/MealLogContext";
 import { SettingsProvider } from "../context/SettingsContext";
 import { syncPushTokenForUser } from "../lib/notificationService";
 
@@ -182,7 +183,9 @@ export default function RootLayout() {
   return (
     <AuthProvider>
       <SettingsProvider>
-        <RouteGuardLayout />
+        <MealLogProvider>
+          <RouteGuardLayout />
+        </MealLogProvider>
       </SettingsProvider>
     </AuthProvider>
   );
