@@ -2,6 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import {
+  Alert,
   Image,
   Pressable,
   ScrollView,
@@ -29,7 +30,12 @@ export default function FavoritesScreen() {
   const handleRemoveFavorite = async (meal: MealItem) => {
     await triggerHaptic("selection");
     // PASSING OBJEK 'meal' UTUH (BUKAN meal.name)
-    await toggleFavoriteService(meal, false);
+    const result = await toggleFavoriteService(meal, false);
+    if (!result.ok) {
+      await triggerHaptic("error");
+      Alert.alert("Gagal", result.message);
+      return;
+    }
     setFavorites((prev) => prev.filter((item) => item.id !== meal.id));
   };
 

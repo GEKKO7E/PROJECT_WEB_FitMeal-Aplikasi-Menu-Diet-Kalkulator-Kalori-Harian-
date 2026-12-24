@@ -34,6 +34,7 @@ function RouteGuardLayout() {
   const responseListener = useRef<Notifications.EventSubscription | null>(null);
   const pendingRouteRef = useRef<string | null>(null);
   const syncedUserIdRef = useRef<string | null>(null);
+  const handledColdStartIdRef = useRef<string | null>(null);
 
   const navigateToNotificationScreen = useCallback(
     (screen: string) => {
@@ -121,6 +122,11 @@ function RouteGuardLayout() {
     if (Platform.OS === "web") return;
 
     Notifications.getLastNotificationResponseAsync().then((response) => {
+      const notificationId = response?.notification.request.identifier;
+      if (!notificationId || handledColdStartIdRef.current === notificationId) {
+        return;
+      }
+      handledColdStartIdRef.current = notificationId;
       routeToScreenFromNotification(response);
     });
 

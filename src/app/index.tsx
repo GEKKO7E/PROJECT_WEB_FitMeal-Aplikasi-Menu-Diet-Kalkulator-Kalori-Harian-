@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
-import { useEffect, useState } from "react";
+import { useFocusEffect, useRouter } from "expo-router";
+import { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -21,6 +21,7 @@ import {
 } from "../lib/notificationService";
 import {
   fetchMealsFromApi,
+  getFavoriteMeals,
   toggleFavoriteService,
 } from "../services/mealService";
 import { styles } from "../styles";
@@ -58,6 +59,28 @@ export default function Index() {
     loadApiData();
   }, []);
 
+  // Sinkronkan ulang status ikon favorit setiap kali kembali ke Beranda
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      getFavoriteMeals().then((favorites) => {
+        if (!active) return;
+        const favIds = new Set(favorites.map((fav) => fav.id));
+        setMenuList((prevList) =>
+          prevList.length === 0
+            ? prevList
+            : prevList.map((meal) => ({
+                ...meal,
+                isFavorite: favIds.has(meal.id),
+              }))
+        );
+      });
+      return () => {
+        active = false;
+      };
+    }, [])
+  );
+
   const handleToggleFavorite = async (item: MealItem) => {
     // Getaran ringan saat tap tombol love
     await triggerHaptic("light");
@@ -70,7 +93,18 @@ export default function Index() {
       ),
     );
 
-    await toggleFavoriteService(item, nextState);
+    const result = await toggleFavoriteService(item, nextState);
+    if (!result.ok) {
+      // Rollback state jika gagal tersimpan ke Supabase
+      setMenuList((prevList) =>
+        prevList.map((meal) =>
+          meal.id === item.id ? { ...meal, isFavorite: !nextState } : meal,
+        ),
+      );
+      await triggerHaptic("error");
+      Alert.alert("Gagal", result.message);
+      return;
+    }
 
     if (nextState) {
       router.push("/favorites");

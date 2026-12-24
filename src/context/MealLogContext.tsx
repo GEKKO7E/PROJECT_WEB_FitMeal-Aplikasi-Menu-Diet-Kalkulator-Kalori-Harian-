@@ -4,6 +4,7 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import { supabase } from "../services/supabase";
@@ -86,6 +87,7 @@ export const MealLogProvider = ({
 }) => {
   const { user } = useAuth();
   const [entries, setEntries] = useState<LoggedMealEntry[]>([]);
+  const pendingDeletedTempIdsRef = useRef<Set<string>>(new Set());
 
   // Muat jurnal hari ini dari Supabase saat user login / aplikasi dibuka ulang
   useEffect(() => {
@@ -198,9 +200,29 @@ export const MealLogProvider = ({
               return;
             }
             if (data?.id) {
+              const realId = String(data.id);
+              // Jika user sudah menghapus item sebelum insert selesai, langsung hapus dari Supabase
+              if (pendingDeletedTempIdsRef.current.has(tempId)) {
+                pendingDeletedTempIdsRef.current.delete(tempId);
+                void supabase
+                  .from("meal_logs")
+                  .delete()
+                  .eq("id", realId)
+                  .eq("user_id", user.id)
+                  .then(({ error: deleteError }) => {
+                    if (deleteError) {
+                      console.error(
+                        "Gagal menghapus jurnal tertunda dari Supabase:",
+                        deleteError.message
+                      );
+                    }
+                  });
+                return;
+              }
+
               setEntries((prev) =>
                 prev.map((item) =>
-                  item.id === tempId ? { ...item, id: String(data.id) } : item
+                  item.id === tempId ? { ...item, id: realId } : item
                 )
               );
             }
@@ -216,7 +238,12 @@ export const MealLogProvider = ({
     (id: string) => {
       setEntries((prev) => prev.filter((item) => item.id !== id));
 
-      if (user?.id && !id.startsWith("temp-")) {
+      if (id.startsWith("temp-")) {
+        pendingDeletedTempIdsRef.current.add(id);
+        return;
+      }
+
+      if (user?.id) {
         void supabase
           .from("meal_logs")
           .delete()

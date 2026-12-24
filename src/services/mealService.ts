@@ -79,16 +79,12 @@ export const fetchMealsFromApi = async (): Promise<MealItem[]> => {
 export const toggleFavoriteService = async (
   meal: MealItem,
   isFav: boolean
-): Promise<string> => {
+): Promise<{ ok: boolean; message: string }> => {
   const {
     data: { user },
   } = await supabase.auth.getUser();
 
   if (isFav) {
-    if (!favoriteListMemory.some((f) => f.id === meal.id)) {
-      favoriteListMemory.push({ ...meal, isFavorite: true });
-    }
-
     if (user) {
       const { error } = await supabase.from("favorite_meals").upsert(
         {
@@ -107,13 +103,22 @@ export const toggleFavoriteService = async (
       );
       if (error) {
         console.error("Gagal menyimpan favorit ke Supabase:", error.message);
+        return {
+          ok: false,
+          message: `Gagal menambahkan ke Favorit: ${error.message}`,
+        };
       }
     }
 
-    return `${meal.name} ditambahkan ke daftar Favorit!`;
-  }
+    if (!favoriteListMemory.some((f) => f.id === meal.id)) {
+      favoriteListMemory.push({ ...meal, isFavorite: true });
+    }
 
-  favoriteListMemory = favoriteListMemory.filter((f) => f.id !== meal.id);
+    return {
+      ok: true,
+      message: `${meal.name} ditambahkan ke daftar Favorit!`,
+    };
+  }
 
   if (user) {
     const { error } = await supabase
@@ -123,10 +128,19 @@ export const toggleFavoriteService = async (
       .eq("meal_id", meal.id);
     if (error) {
       console.error("Gagal menghapus favorit dari Supabase:", error.message);
+      return {
+        ok: false,
+        message: `Gagal menghapus dari Favorit: ${error.message}`,
+      };
     }
   }
 
-  return `${meal.name} dihapus dari Favorit.`;
+  favoriteListMemory = favoriteListMemory.filter((f) => f.id !== meal.id);
+
+  return {
+    ok: true,
+    message: `${meal.name} dihapus dari Favorit.`,
+  };
 };
 
 // Simulasi Operation Async

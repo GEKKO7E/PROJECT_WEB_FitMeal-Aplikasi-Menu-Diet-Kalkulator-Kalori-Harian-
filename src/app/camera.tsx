@@ -3,6 +3,7 @@ import { CameraType, CameraView, useCameraPermissions } from "expo-camera";
 import { useRouter } from "expo-router";
 import { useRef, useState } from "react";
 import {
+  ActivityIndicator,
   Alert,
   Image,
   KeyboardAvoidingView,
@@ -15,15 +16,18 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { useAuth } from "../context/AuthContext";
 import { useMealLog } from "../context/MealLogContext";
 import { useSettings } from "../context/SettingsContext";
 import {
   cancelActiveMealReminder,
   sendOverCalorieNotification,
 } from "../lib/notificationService";
+import { uploadFoodSnapImage } from "../services/storageService";
 
 export default function CameraScreen() {
   const router = useRouter();
+  const { user } = useAuth();
   const { colors, notificationsEnabled, triggerHaptic } = useSettings();
   const { addMealEntry } = useMealLog();
 
@@ -33,6 +37,7 @@ export default function CameraScreen() {
   const [photoUri, setPhotoUri] = useState<string | null>(null);
   const [mealName, setMealName] = useState<string>("");
   const [caloriesInput, setCaloriesInput] = useState<string>("");
+  const [saving, setSaving] = useState<boolean>(false);
   const cameraRef = useRef<CameraView>(null);
 
   // 2. Conditional Rendering: Permission masih loading
@@ -103,8 +108,10 @@ export default function CameraScreen() {
     }
   };
 
-  // 6. Simpan hasil foto + detail makanan ke Jurnal Harian
+  // 6. Unggah foto ke Supabase Storage lalu simpan ke Jurnal Harian
   const handleSaveJournal = async () => {
+    if (saving) return;
+
     const cleanName = mealName.trim();
     const parsedCalories = parseInt(caloriesInput.replace(/\D/g, ""), 10);
 
@@ -121,18 +128,36 @@ export default function CameraScreen() {
       return;
     }
 
+    setSaving(true);
+    let finalImageUri: string | undefined = photoUri ?? undefined;
+    let uploadWarning: string | undefined;
+
+    if (photoUri && user?.id) {
+      const uploadResult = await uploadFoodSnapImage(photoUri, user.id);
+      if (uploadResult.publicUrl) {
+        finalImageUri = uploadResult.publicUrl;
+      } else {
+        uploadWarning = uploadResult.error;
+      }
+    }
+
     const { excess } = addMealEntry({
       name: cleanName,
       calories: parsedCalories,
       carbs: Math.round((parsedCalories * 0.5) / 4),
       protein: Math.round((parsedCalories * 0.3) / 4),
       fat: Math.round((parsedCalories * 0.2) / 9),
-      imageUri: photoUri ?? undefined,
+      imageUri: finalImageUri,
       source: "camera",
     });
 
     // Batalkan pengingat makan aktif karena user sudah mencatat makanan
     void cancelActiveMealReminder();
+    setSaving(false);
+
+    const cloudNote = uploadWarning
+      ? "\n(Catatan: foto tersimpan sementara secara lokal karena upload cloud gagal.)"
+      : "";
 
     if (excess > 0) {
       await triggerHaptic("warning");
@@ -141,14 +166,14 @@ export default function CameraScreen() {
       }
       Alert.alert(
         "⚠️ Tersimpan (Melebihi Target)",
-        `${cleanName} (+${parsedCalories} kkal) dicatat. Kalori harianmu melewati batas sebanyak ${excess} kkal.`,
+        `${cleanName} (+${parsedCalories} kkal) dicatat. Kalori harianmu melewati batas sebanyak ${excess} kkal.${cloudNote}`,
         [{ text: "OK", onPress: () => router.back() }]
       );
     } else {
       await triggerHaptic("success");
       Alert.alert(
         "Tersimpan ke Jurnal!",
-        `${cleanName} (+${parsedCalories} kkal) berhasil ditambahkan ke asupan harian.`,
+        `${cleanName} (+${parsedCalories} kkal) berhasil ditambahkan ke asupan harian.${cloudNote}`,
         [{ text: "OK", onPress: () => router.back() }]
       );
     }
@@ -254,7 +279,9 @@ export default function CameraScreen() {
                   backgroundColor: colors.surfaceMuted,
                   borderColor: colors.border,
                 },
+                saving && { opacity: 0.6 },
               ]}
+              disabled={saving}
               onPress={async () => {
                 await triggerHaptic("light");
                 setPhotoUri(null);
@@ -272,11 +299,19 @@ export default function CameraScreen() {
               style={[
                 styles.primaryButton,
                 { backgroundColor: colors.primary },
+                saving && { opacity: 0.7 },
               ]}
+              disabled={saving}
               onPress={handleSaveJournal}
             >
-              <Ionicons name="checkmark-circle-outline" size={18} color="#fff" />
-              <Text style={styles.primaryButtonText}>Simpan Jurnal</Text>
+              {saving ? (
+                <ActivityIndicator size="small" color="#fff" />
+              ) : (
+                <>
+                  <Ionicons name="checkmark-circle-outline" size={18} color="#fff" />
+                  <Text style={styles.primaryButtonText}>Simpan Jurnal</Text>
+                </>
+              )}
             </Pressable>
           </View>
         </ScrollView>
