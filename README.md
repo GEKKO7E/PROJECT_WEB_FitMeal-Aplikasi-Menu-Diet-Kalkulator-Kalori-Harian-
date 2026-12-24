@@ -95,3 +95,9 @@ Saat aplikasi dibuka, `AuthProvider` memeriksa sesi aktif dari Supabase. `RouteG
 
 - **Status saat ini:** Tahap pengembangan & pengujian menggunakan *development build* (Android APK).
 - **Cara penggunaan & panduan unduh:** *Akan dilengkapi setelah versi rilis aplikasi siap diunduh.*
+
+---
+
+## Lisensi
+
+Proyek ini menggunakan lisensi **MIT License** — lihat berkas [LICENSE](./LICENSE) untuk detail selengkapnya.

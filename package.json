@@ -2,6 +2,7 @@
   "name": "modul1",
   "main": "expo-router/entry",
   "version": "1.0.0",
+  "license": "MIT",
   "dependencies": {
     "@expo/ui": "~58.1.0",
     "@expo/vector-icons": "^15.0.2",
