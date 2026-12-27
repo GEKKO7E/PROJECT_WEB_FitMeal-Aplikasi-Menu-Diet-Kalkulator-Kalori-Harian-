@@ -1,32 +1,62 @@
-# FITMEAL 🥗
+<div align="center">
 
-**FITMEAL** adalah aplikasi mobile pemantau kalori, nutrisi harian, dan katalog resep sehat berbasis **React Native (Expo)** yang mendukung pola makan sehat yang konsisten dan seimbang (*"Diet Sehat & Tetap Lezat"*).
+<img src="./assets/images/fitmeal-mascot.jpg" alt="FITMEAL Mascot" width="150" style="border-radius: 28px;" />
 
-> **Catatan:** Panduan instalasi lengkap dan **cara penggunaan** untuk versi aplikasi yang dapat diunduh akan dilengkapi setelah rilis final.
+# FITMEAL
+
+### *Pemantau Kalori, Nutrisi Harian & Katalog Resep Sehat*
+
+<br />
+
+![React Native](https://img.shields.io/badge/REACT_NATIVE-0.88.1-61DAFB?style=for-the-badge&logo=react&logoColor=white&labelColor=18201d)
+![Expo](https://img.shields.io/badge/EXPO-SDK_58-0e2d1f?style=for-the-badge&logo=expo&logoColor=white&labelColor=18201d)
+![Expo Router](https://img.shields.io/badge/EXPO_ROUTER-FILE--BASED-2e7d57?style=for-the-badge&logo=expo&logoColor=white&labelColor=18201d)
+![TypeScript](https://img.shields.io/badge/TYPESCRIPT-6.0-3178C6?style=for-the-badge&logo=typescript&logoColor=white&labelColor=18201d)
+![Supabase](https://img.shields.io/badge/SUPABASE-AUTH_%26_POSTGRESQL-3ECF8E?style=for-the-badge&logo=supabase&logoColor=white&labelColor=18201d)
+![Firebase](https://img.shields.io/badge/FIREBASE-FCM_V1-f0a93a?style=for-the-badge&logo=firebase&logoColor=white&labelColor=18201d)
+![Platform](https://img.shields.io/badge/PLATFORM-ANDROID-2e7d57?style=for-the-badge&logo=android&logoColor=white&labelColor=18201d)
+
+<br />
+
+<a href="https://expo.dev/accounts/danishwara24/projects/modul1/builds/25ba8f8a-7bd5-4000-a45b-1f5b5b39b2cb">
+  <img src="https://img.shields.io/badge/DOWNLOAD_RELEASE_APK_(ANDROID)-2e7d57?style=for-the-badge&logo=android&logoColor=white" alt="Download Release APK" />
+</a>
+
+<!-- Jika nanti ada video demo/presentasi, hapus komentar di bawah dan ganti LINK_VIDEO_KAMU -->
+<!--
+<a href="LINK_VIDEO_KAMU">
+  <img src="https://img.shields.io/badge/VIDEO_DEMO_APLIKASI-dc2626?style=for-the-badge&logo=youtube&logoColor=white" alt="Video Demo" />
+</a>
+-->
+
+<br /><br />
+
+*“Diet Sehat & Tetap Lezat — Pantau Kalori dan Pola Makan Seimbang dalam Satu Genggaman.”*
+
+</div>
 
 ---
 
 ## Fitur Utama
 
-- **Autentikasi & Keamanan Pengguna** — Login dan registrasi menggunakan **Supabase Auth** dengan *route guard* otomatis, tampilan modern bermaskot FITMEAL (`assets/images/fitmeal-mascot.jpg`), dan tombol lihat/sembunyikan password.
+- **Autentikasi & Keamanan Pengguna** — Login dan registrasi menggunakan **Supabase Auth** dengan *route guard* otomatis, desain modern bermaskot FITMEAL, dan toggle lihat/sembunyikan password.
 - **Onboarding Pengguna Baru (`/onboarding`)** — 4 slide panduan interaktif yang otomatis tampil sekali saat pengguna pertama kali masuk (tersimpan di `expo-secure-store` / `localStorage`) dan dapat dibuka kembali kapan saja dari menu **Pengaturan**.
 - **Pemantau Kalori & Nutrisi Real-Time**
   - Tanggal harian otomatis mengikuti waktu perangkat (format Bahasa Indonesia).
   - Ringkasan kalori & makro (**Karbohidrat, Protein, Lemak**) dimulai dari `0` setiap hari dan terhubung langsung dengan **Jurnal Hari Ini**.
   - Indikator peringatan visual (progress bar merah), getaran (*haptics*), dialog peringatan, dan notifikasi lokal instan saat kalori melewati target `2.100 kkal`.
 - **Jurnal Hari Ini & Persistensi Cloud (Supabase)**
-  - Catatan makanan dari tombol `+` di Beranda maupun dari **Food Snap** tersimpan permanen di tabel `public.meal_logs` (dengan dukungan hapus catatan).
-  - Daftar **Menu Favorit** tersimpan permanen di tabel `public.favorite_meals`.
-- **Katalog, Filter Kategori & Detail Menu Sehat** — Daftar rekomendasi resep dari API dengan *filter chip* kategori dinamis (**Semua**, `Lunch`, `Dinner`, `Snack`, dll.) serta halaman detail nutrisi.
-- **Kamera Food Snap (`/camera`)** — Memotret makanan, mengisi nama & estimasi kalori (makro dihitung otomatis), lalu langsung menyimpannya ke **Jurnal Hari Ini**, membatalkan pengingat makan aktif, dan mengecek batas kalori harian.
+  - Catatan makanan dari tombol **`+`** di Beranda maupun dari **Food Snap** tersimpan permanen di tabel `public.meal_logs` (mendukung hapus catatan tanpa *race condition*).
+  - Daftar **Menu Favorit** tersimpan permanen di tabel `public.favorite_meals` dan otomatis tersinkronisasi saat kembali ke Beranda.
+- **Katalog, Filter Kategori & Detail Menu Sehat** — Rekomendasi resep dari API dengan *filter chip* kategori dinamis (**Semua**, `Lunch`, `Dinner`, `Snack`, dll.) serta halaman detail nutrisi.
+- **Kamera Food Snap (`/camera`)** — Memotret makanan, mengisi nama & estimasi kalori (makro dihitung otomatis), mengunggah foto secara permanen ke **Supabase Storage** (`food-snaps`), mencatat ke **Jurnal Hari Ini**, dan membatalkan pengingat makan aktif.
 - **Notifikasi Lokal, Terjadwal & Remote Push**
   - Notifikasi lokal instan saat kalori melebihi target harian.
-  - **Pengingat Jadwal Makan Harian Kustom (`/notifications`)** dengan preset cepat (**Sarapan `07:00`**, **Makan Siang `12:00`**, **Makan Malam `19:00`**) serta pemilih jam/menit bebas (`00–23`, kelipatan 5 menit).
-  - Pembatalan otomatis pengingat makan aktif saat pengguna sudah mencatat makanan.
-  - Sinkronisasi otomatis `ExponentPushToken` ke tabel `public.push_tokens` Supabase (dilindungi **RLS**). Tampilan raw token otomatis **disembunyikan di build produksi** (`__DEV__`).
+  - **Pengingat Jadwal Makan Harian Kustom (`/notifications`)** dengan preset cepat (**Sarapan `07:00`**, **Makan Siang `12:00`**, **Makan Malam `19:00`**) serta pemilih jam/menit bebas.
+  - Sinkronisasi otomatis `ExponentPushToken` ke tabel `public.push_tokens` Supabase (dilindungi **RLS**). Raw token otomatis **disembunyikan di build rilis** (`__DEV__`).
   - Keamanan pengiriman push melalui **Enhanced Push Security (Access Token)** di Expo Dashboard & kredensial **FCM v1** di EAS.
   - Penanganan siklus hidup notifikasi (*foreground*, *background*, *cold-start*) dan *deep linking* ke layar tujuan sesuai `data.screen`.
-- **Halaman Pengaturan (`/settings`)** — Kartu profil pengguna (avatar inisial, nama, email, target `2.100 kkal`), toggle **Dark Mode / Light Mode** (berlaku di seluruh layar), toggle **Notifikasi FITMEAL**, toggle **Getaran (Haptics)**, akses ke **Kelola Pengingat & Push Token**, **Panduan Penggunaan Aplikasi**, serta tombol **Keluar dari Akun**.
+- **Halaman Pengaturan (`/settings`)** — Kartu profil pengguna (avatar inisial, nama, email, target `2.100 kkal`), **Dark Mode / Light Mode** (berlaku di seluruh layar), toggle **Notifikasi FITMEAL**, toggle **Getaran (Haptics)**, akses ke **Kelola Pengingat & Push Token**, **Panduan Penggunaan Aplikasi**, serta tombol **Keluar dari Akun**.
 
 ---
 
@@ -37,11 +67,11 @@
 | Framework Mobile | Expo (SDK 58) & React Native |
 | Bahasa | TypeScript |
 | Navigasi & Routing | Expo Router (*file-based routing*) |
-| Autentikasi & Database | Supabase Auth & PostgreSQL + RLS (`@supabase/supabase-js`) |
+| Autentikasi & Database | Supabase Auth, PostgreSQL (RLS) & Storage (`food-snaps`) |
 | Penyimpanan Lokal | `expo-secure-store` (mobile) / `localStorage` (web) |
 | Notifikasi | `expo-notifications`, `expo-device`, `expo-constants` (FCM v1 via EAS) |
 | Fitur Perangkat | `expo-camera`, `expo-haptics`, `expo-clipboard` |
-| Build & Distribusi | EAS Build (`development` & `preview` APK) + EAS Environment Variables |
+| Build & Distribusi | EAS Build (`preview` APK) + EAS Environment Variables |
 
 ---
 
@@ -49,7 +79,11 @@
 
 ```text
 assets/images/
-└── fitmeal-mascot.jpg         # Maskot FITMEAL (Login & Onboarding)
+├── fitmeal-mascot.jpg         # Maskot FITMEAL (Login, Onboarding, README)
+├── icon.png                   # Ikon aplikasi (1024×1024)
+├── android-icon-foreground.png# Adaptive icon foreground Android
+├── android-icon-background.png# Adaptive icon background Android (#0f1412)
+└── splash-icon.png            # Splash screen FITMEAL
 
 src/
 ├── app/
@@ -62,7 +96,7 @@ src/
 │   ├── onboarding.tsx         # Panduan interaktif pengguna baru (4 slide)
 │   ├── catalog.tsx            # Katalog makanan sehat
 │   ├── favorites.tsx          # Daftar menu favorit (tersimpan di Supabase)
-│   ├── camera.tsx             # Food Snap + form pencatatan kalori ke jurnal
+│   ├── camera.tsx             # Food Snap + upload Supabase Storage & jurnal
 │   ├── settings.tsx           # Pengaturan (profil, Dark Mode, notifikasi, haptics, logout)
 │   └── notifications.tsx      # Pengingat jadwal makan kustom & push token (dev-only)
 ├── context/
@@ -73,6 +107,7 @@ src/
 │   └── notificationService.ts # Pipeline token push, sync Supabase, jadwal, & pembatalan
 ├── services/
 │   ├── mealService.ts         # Fetch resep API & CRUD favorit di Supabase
+│   ├── storageService.ts      # Upload foto Food Snap ke Supabase Storage
 │   └── supabase.ts            # Konfigurasi klien Supabase
 ├── styles.ts                  # Gaya dasar antarmuka Beranda
 └── types.ts                   # Definisi tipe TypeScript (MealItem, CalorieSummary)
@@ -82,13 +117,14 @@ src/
 
 ## Skema Database Supabase (RLS Aktif)
 
-| Tabel | Fungsi |
+| Tabel / Bucket | Fungsi |
 | --- | --- |
 | `public.push_tokens` | Menyimpan `ExponentPushToken` unik per perangkat (`user_id`, `expo_push_token`, `platform`, `updated_at`). |
 | `public.meal_logs` | Menyimpan catatan makanan & Food Snap harian per tanggal (`log_date`). |
 | `public.favorite_meals` | Menyimpan daftar menu favorit milik pengguna (`unique (user_id, meal_id)`). |
+| Storage `food-snaps` | Bucket publik untuk menyimpan foto **Food Snap** di folder `{user_id}/...`. |
 
-Seluruh tabel mengaktifkan **Row Level Security (RLS)** sehingga setiap pengguna hanya dapat membaca, menambah, memperbarui, atau menghapus datanya sendiri.
+Seluruh tabel dan bucket mengaktifkan **Row Level Security (RLS)** sehingga setiap pengguna hanya dapat mengelola datanya sendiri.
 
 ---
 
@@ -101,10 +137,10 @@ Saat aplikasi dibuka, `AuthProvider` memeriksa sesi aktif dari Supabase dan `Set
 - Mengarahkan pengguna lainnya ke Beranda (`/`).
 
 ### 2. Pelacakan Kalori, Food Snap & Jurnal Harian
-- Beranda memuat daftar resep dari API dan menyinkronkan status favorit dari Supabase.
+- Beranda memuat daftar resep dari API dan menyinkronkan status favorit dari Supabase (`useFocusEffect`).
 - Pengguna dapat mencatat makanan lewat tombol **`+`** pada menu atau lewat **Food Snap** (`/camera`) dengan mengisi nama makanan dan estimasi kalori.
-- Data langsung masuk ke `MealLogContext`, memperbarui total kalori/makro secara instan, membatalkan pengingat makan aktif, dan disimpan permanen ke tabel `public.meal_logs` di Supabase.
-- Jika total kalori melampaui target `2.100 kkal`, aplikasi memberi peringatan visual, getaran (*haptics*), alert, dan notifikasi lokal instan (jika diaktifkan di Pengaturan).
+- Foto Food Snap diunggah ke Supabase Storage (`food-snaps`), datanya disimpan ke `public.meal_logs`, total kalori/makro langsung terbarui, dan pengingat makan aktif dibatalkan otomatis.
+- Jika total kalori melampaui target `2.100 kkal`, aplikasi memberi peringatan visual, getaran (*haptics*), alert, dan notifikasi lokal instan (jika aktif di Pengaturan).
 
 ### 3. Pengaturan & Tema (Dark / Light Mode)
 - `SettingsProvider` mengelola state **Dark Mode**, **Notifikasi FITMEAL**, **Getaran (Haptics)**, dan status onboarding secara global dan menyimpannya ke perangkat (`expo-secure-store` / `localStorage`).
@@ -112,15 +148,8 @@ Saat aplikasi dibuka, `AuthProvider` memeriksa sesi aktif dari Supabase dan `Set
 
 ### 4. Mekanisme Notifikasi & Keamanan Push
 - **Notifikasi Lokal & Terjadwal:** `notificationService.ts` menangani notifikasi kalori berlebih, alarm makan harian berulang (`SchedulableTriggerInputTypes.DAILY`), dan pembatalan pengingat spesifik berdasarkan `notificationId`.
-- **Remote Push:** Setelah login di perangkat fisik, token diambil melalui `getExpoPushTokenAsync()` dan otomatis disimpan ke `public.push_tokens` Supabase. Raw token hanya tampil di mode development (`__DEV__`), sedangkan di build produksi otomatis disembunyikan dan pengiriman push dilindungi oleh **Enhanced Push Security (Access Token)**.
+- **Remote Push:** Setelah login di perangkat fisik, token diambil melalui `getExpoPushTokenAsync()` dan otomatis disimpan ke `public.push_tokens` Supabase. Raw token hanya tampil di mode development (`__DEV__`), sedangkan di build produksi otomatis disembunyikan dan pengiriman push dilindungi **Enhanced Push Security (Access Token)**.
 - **Perutean Dalam Aplikasi (*Deep Linking*):** `src/app/_layout.tsx` menangani kondisi *Foreground*, *Background/Tap*, dan *Cold Start*, membaca `data.screen`, serta menunda navigasi jika sesi login belum siap.
-
----
-
-## Status Pengembangan & Cara Penggunaan
-
-- **Status saat ini:** Seluruh fitur inti, persistensi Supabase, Dark Mode, onboarding, keamanan push token, serta konfigurasi rilis (`app.json` & `eas.json` profil `preview` APK) sudah siap untuk tahap build & distribusi internal.
-- **Cara penggunaan & panduan unduh:** *Akan dilengkapi setelah versi rilis aplikasi siap diunduh.*
 
 ---
 
